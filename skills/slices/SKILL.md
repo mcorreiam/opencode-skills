@@ -4,18 +4,20 @@ description: 'Slice a devspec into tracer-bullet vertical tickets with blocking 
 license: CC-BY-4.0
 metadata:
   author: mcorreiam
-  version: 0.1.0
+  version: 0.2.0
 ---
 
-# Slices — Spec → Tickets Tracer-Bullet Verticais
+# Slices — Spec → Tickets Verticais (do Walking Skeleton ao Produto de Produção)
 
-Fatie a spec publicada pela `devspec` em tickets **tracer-bullet** verticais, cada um com **blocking edges**, dimensionados para **uma janela fresca**, prontos para `implement` com **TDD nas seams acordadas** e **invariantes como critérios**.
+Fatie a spec publicada pela `devspec` em tickets verticais com **blocking edges**, dimensionados para **uma janela fresca**, prontos para `implement` com **TDD nas seams acordadas** e **invariantes como critérios** — cobrindo desde o *tracer-bullet* inicial até os **Production Adapters, fiação real em `cmd/`, UI operacional e deploy**.
 
 > Vocabulário-âncora em inglês mantido de propósito (`tracer bullet`, `frontier`, `blocking edges`, `seam`, `ready-for-agent`) com explicação pt-BR — ancora o modelo pré-treinado melhor que neologismo traduzido.
 
 ## Princípios Inegociáveis
 
 - **Vertical, nunca horizontal:** cada slice atravessa TODAS as camadas que toca (schema, API, UI, testes) num caminho estreito mas COMPLETO. Proibido fatiar por camada (T1=schema tudo, T2=API tudo).
+- **Tracer-bullet é a Onda 1, nunca o produto final:** os primeiros slices podem usar um caminho estreito para provar as seams e os invariantes, mas o grafo de slices DEVE continuar em ondas subsequentes até substituir todos os stubs/fakes em `cmd/` por **Production Adapters reais**, bootstrap autônomo (`db.Open`), UI usável por humano e empacotamento operacional.
+- **Zero código órfão ou stub em `cmd/` no fecho:** pacote que só é chamado por `*_test.go` (sem fiação em `cmd/` ou `server`), `staticGate` no-op em `cmd/main.go`, migration aplicada via `psql` manual fora do binário, ou página HTML que só faz `<pre>JSON.stringify</pre>` são classificados como `STUB`, nunca como produto `done`.
 - **Demoável sozinho:** slice done = comportamento verificável end-to-end pela perspectiva do usuário.
 - **Cabe numa fresca:** cada ticket é executável por um agente que nunca viu a spec, sem `compact` no meio. Estimativa > smart zone (~150k tokens) → split.
 - **Edges, não ordem:** cada ticket declara `Blocked by`. A **frontier** (blockers done) é o que paraleliza.
@@ -37,15 +39,26 @@ Antes de fatiar, verifique o ambiente do slice 00: toolchain (`go version` ou eq
 
 Done when: ticket 00 proposto ou descartado por escrito.
 
-### 3. Draftar slices verticais + edges
+### 3. Draftar slices verticais em 4 Ondas + edges
 
-Quebre em tickets tracer-bullet. Para cada um: **What to build** (comportamento end-to-end, perspectiva do usuário) + **Blocked by** (tickets que gateiam de verdade, ou `None`) + **Seam(s)** (das acordadas na spec) + **TDD plan** (fixture/fake na seam, sem rede) + **Acceptance criteria** (checkboxes, cada um com limiar exato; invariantes como critérios negativos) + **Status: ready-for-agent** + **Parent** (ref da spec) + **SCOPE out** + **BUDGET**.
+Quebre em tickets verticais organizados em **4 Ondas de Maturidade** (para impedir que o projeto pare num *walking skeleton* com stubs):
+- **Onda 1 — Walking Skeleton & Invariantes nas Seams:** `S00` (harness + baseline schema + fakes nas seams) seguido dos slices tracer-bullet que provam cada invariante `INV1..n` com FakeStore (offline) + PGStore (banco real).
+- **Onda 2 — Production Adapters & Bootstrap Autônomo:**
+  - `db.Open` no startup do binário aplicando `schema + migrations` embutidas (`embed.FS`) com verificação de `sha256` fail-closed (proibido depender de `psql` manual como solução de deploy).
+  - Adapters reais das seams: clientes/pools LLM com rotação e failover, listeners de rede reais (ex.: proxy MITM + CA, `PinnedDialer` em `net/http`), processos/containers de sandbox/runner, criptografia de segredos (`keys/`) e autenticação.
+- **Onda 3 — Motor Real, Vitrine Completa & UI Operacional (Zero Stub em `cmd/`):**
+  - Remoção de qualquer `static*`, no-op ou regra hardcoded de `cmd/main.go`.
+  - Conexão de todos os pacotes de `internal/` ao fluxo vivo do servidor/workers (nenhum pacote criado na Onda 1 pode ficar sendo chamado apenas por `*_test.go`).
+  - UI real com navegação, formulários completos, tabelas/grafos e estados do Apêndice A (proibido entregar `<pre>JSON.stringify</pre>` como interface final de usuário).
+- **Onda 4 — Empacotamento & Operação (Ops):** `Dockerfile`(s), `docker-compose.yml`, `.env.example`, `README.md`/`INSTALL.md` e smoke test E2E do stack completo (salvo corte explícito em *Out of Scope*).
+
+Para cada ticket: **What to build** (comportamento end-to-end, perspectiva do usuário) + **Blocked by** (tickets que gateiam de verdade, ou `None`) + **Seam(s)** (Fake + Production Adapter) + **TDD plan** (unit offline + integração PG + smoke vivo no binário) + **Acceptance criteria** (checkboxes, cada um com limiar exato; invariantes como critérios negativos) + **Status: ready-for-agent** + **Parent** (ref da spec) + **SCOPE out** + **BUDGET**.
 
 Regras de granularidade: se o ticket precisa de `compact` para ser entendido, split. Exceção **wide refactor**: sequenciar como **expand–contract** (expand ao lado do velho → migrates em batches por blast radius, cada um bloqueado pelo expand, CI verde batch a batch → contract bloqueado por todos os migrates; se nem batches ficam verdes sozinhos, integration branch + ticket final integrate-and-verify).
 
-Exemplo ARTEX: não é "T1=Postgres, T2=API, T3=UI". É "S01 finding com proof mínima aparece em `/findings` com `verified=false` (M4+M2+VIT)", "S02 quote verbatim vira `verified=true` (INV6)", "S03 reteste end-to-end" — cada um DB→API→UI→teste, com edges (S02 blocked by S01, S03 blocked by S02).
+Exemplo ARTEX: não é "T1=Postgres, T2=API, T3=UI", nem parar no tracer-bullet de 18 rotas com `staticGate`. A Onda 1 prova `INV1..INV8` e as 5 portas mínimas; a Onda 2 constrói `db.Open` auto-migrante, `secret.key/jwt.key`, Bash AST gate + `PinnedDialer`, proxy MITM `:8788` + blobs e runner `:8789` uid `10001`; a Onda 3 liga o motor M1 (planner/worker/retester + LLM pool + SSE) e a UI operacional T1–T5 sem `JSON.stringify`; a Onda 4 fecha `Dockerfile` + `docker-compose.yml` + smoke E2E.
 
-Done when: toda story da spec tem ≥1 ticket; todo ticket possui seu aceite; nenhum ticket horizontal.
+Done when: toda story da spec tem cobertura até o comportamento **PROD** (não só o stub da seam); todo ticket possui seu aceite; nenhum ticket horizontal.
 
 ### 4. Quiz com o usuário (iterar até aprovar)
 
@@ -61,19 +74,22 @@ Done when: breakdown aprovado por escrito.
 
 Done when: tickets publicados, referenciáveis, `ready-for-agent`.
 
-### 6. Auditoria Spec × Tickets (nosso diferencial — não pular)
+### 6. Auditoria Spec × Tickets + Gate Anti-Stub (`PROD / STUB / AUSENTE`)
 
 Bata spec contra tickets (reviewer fresh-eyes ou auto com evidência por linha):
-1. Toda story `US<n>` coberta?
-2. Todo invariante `INV<n>` virou critério com número idêntico (sem número órfão)?
-3. Nenhum ticket horizontal?
-4. Todo ticket cabe numa fresca?
-5. Edges formam DAG válido sem ciclo? Prefactor/expand-contract tratados?
-6. Cada ticket nomeia `seam: M<n>` válida + verificação (comando/check e2e + commit como savepoint)?
+1. **Cobertura até PROD (não apenas Tracer-Bullet):** toda story `US<n>` chega ao comportamento real de produção até a última onda (ou parou num CRUD/fake)? Classifique cada módulo/story como `PROD coberto / STUB parcial / AUSENTE` — proibido aprovar enquanto houver `STUB` ou `AUSENTE` para itens dentro do escopo.
+2. **Invariantes idênticos:** todo invariante `INV<n>` virou critério com limiar idêntico (sem número órfão)?
+3. **Wiring & Runtime Parity Check (anti-código-órfão):**
+   - Existe slice que conecta **todos** os pacotes de `internal/` no entrypoint `cmd/` (nenhum pacote pode ficar sendo chamado apenas por `*_test.go`)?
+   - Existe slice que elimina 100% dos `static*`/fakes/regras hardcoded de `cmd/main.go`?
+   - Existe slice para bootstrap autônomo do banco (`db.Open` com migrations embutidas + SHA-256 fail-closed, sem `psql` manual)?
+4. **UI & Ops Check:** a UI final substitui qualquer placeholder `JSON.stringify` por interface utilizável com todos os estados do Apêndice A? Há slice para `Dockerfile`/`docker-compose.yml`/`.env.example`/`README.md` quando aplicável?
+5. **Verticalidade, Janela e DAG:** nenhum ticket horizontal? Todo ticket cabe numa fresca? Edges formam DAG válido sem ciclo?
+6. **Verificação em 3 níveis por slice:** cada ticket exige `gofmt/vet` + `testes unit/PG (-count=1 2x)` + `smoke vivo no binário + linha confirmada no banco` + commit savepoint?
 
-Apresente tabela e ajuste. Checklist (0/1/2, corte >= 16): 1. Todos verticais? 2. Todos demoáveis sozinhos? 3. Todos cabem numa fresca? 4. Edges corretos/DAG válido? 5. Invariantes como critérios com limiar? 6. Fonte independente por critério (anti-tautologia)? 7. Seams das acordadas? 8. Prefactor/expand-contract tratados? 9. Templates + Parent + ready-for-agent? 10. Quiz feito antes de publicar?
+Apresente tabela e ajuste. Checklist (0/1/2, corte >= 16): 1. Todos verticais? 2. Todos demoáveis sozinhos? 3. Todos cabem numa fresca? 4. Edges corretos/DAG válido? 5. Invariantes como critérios com limiar? 6. Fonte independente por critério (anti-tautologia)? 7. Seams com Fake + Production Adapter? 8. Zero pacote órfão / zero stub em `cmd/` / bootstrap `db.Open` coberto? 9. UI real (sem `JSON.stringify` final) + Ops (`Dockerfile`/compose) cobertos? 10. Quiz feito antes de publicar?
 
-Done when: zero story órfã, zero ticket horizontal, DAG válido, nota >= 16, aprovado.
+Done when: zero story órfã, zero stub remanescente no fim da Onda 4, zero ticket horizontal, DAG válido, nota >= 16, aprovado.
 
 ---
 
@@ -87,6 +103,7 @@ Quando um slice trava num comportamento surpreendente (erro de driver/banco/lib,
 4. **Registre no slice**: achado + fonte + decisão (vira prior art dos próximos slices e alimenta a fonte independente anti-tautologia).
 5. **Idempotência de re-runs:** testes de integração usam IDs únicos por run.
 6. **Fakes honestos:** fake com estado delega ao dono compartilhado (nunca recria por chamada); duplicação fake↔real exige teste de paridade.
+7. **Proibido fechar projeto com Stubs em `cmd/`:** antes de encerrar a execução dos slices, audite `cmd/` + `internal/*/` classificando cada story/módulo em `PROD pronto / STUB fake / AUSENTE` com `arquivo:linha`. Se qualquer pacote de domínio não estiver fiado no binário real ou depender de `psql` manual / HTML placeholder, abra a onda seguinte de slices (`S16+`) antes de declarar `done`.
 
 Casos que originaram a regra: S05 (NUL rejeitado em coluna `text` → separador `\x1e`; `pgx v5.13.0` resolvido via `go mod tidy`).
 

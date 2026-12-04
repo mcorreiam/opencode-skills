@@ -4,12 +4,12 @@ description: 'Turn discovery into a build-ready technical spec in the to-spec st
 license: CC-BY-4.0
 metadata:
   author: mcorreiam
-  version: 0.2.0
+  version: 0.3.0
 ---
 
 # DevSpec — Discovery → Spec Build-Ready (padrão `to-spec` + apêndices BR)
 
-Transforme o discovery (doc único ou trinca `README`/`ARQUITETURA`/`AGENTS`) em spec build-ready que a skill `slices` consegue fatiar verticalmente sem adivinhar. Geração em passes, sem fixar modelo/temperatura na skill (harness decide). Idioma: pt-BR técnico.
+Transforme o discovery (doc único ou trinca `README`/`ARQUITETURA`/`AGENTS`) em spec build-ready que a skill `slices` consegue fatiar verticalmente até um **produto finalizável de produção** (não apenas um *tracer-bullet*). Geração em passes, sem fixar modelo/temperatura na skill (harness decide). Idioma: pt-BR técnico.
 
 > Template canônico mora em [`references/template.md`](references/template.md) (progressive disclosure). Este `SKILL.md` guarda só os steps.
 
@@ -18,7 +18,8 @@ Transforme o discovery (doc único ou trinca `README`/`ARQUITETURA`/`AGENTS`) em
 - **Síntese, não entrevista:** não reinterviewe o que o discovery já decidiu. Se faltar decisão, devolva para `discovery`.
 - **Template rígido 7+2:** as 7 seções + 2 apêndices saem sempre na mesma ordem, sem seção extra, sem renomear.
 - **Zero invenção:** nenhum worker, ferramenta, tela ou campo que não esteja no discovery (com IDs `P`/`T`/`M`/`PORT`/`INV`).
-- **Seams antes da escrita:** nenhuma spec sem seams acordadas por escrito com o usuário.
+- **Seams com os 2 lados (Fake + Production Adapter):** nenhuma spec sem seams acordadas por escrito com o usuário. Toda seam exige o *Test Double/Fake* (para TDD offline) **E** o *Production Adapter real* fiado no binário (`cmd/`) — ter só o fake ou pacotes desconectados é `STUB`, nunca produto pronto.
+- **Produto operável, não esqueleto:** a spec deve cobrir bootstrap autônomo do banco (`db.Open` com migrations embutidas + checksum fail-closed), listeners/processos reais, UI utilizável por humano (proibido dump `JSON.stringify` como tela final) e empacotamento (`Dockerfile`, `docker-compose.yml`, `.env.example`, `README/INSTALL`) salvo corte explícito em *Out of Scope*.
 - **Critério verificável:** cada story é testável sem ler implementação; cada fase tem aceite; cada invariante vira cenário `Given/When/Then` com limiar exato.
 - **Handoff por pointer:** entrada e saída por `path` + `source_sha`, nunca por "colar o .md".
 - **Português técnico:** pt-BR claro, sem tradução literal, sem jargão de código no texto de produto.
@@ -35,13 +36,15 @@ Mapeie: pergunta-guia, pilares `P1..n` → telas `T1..n` → módulos `M1..n` �
 
 Done when: mapa pilares→módulos→portas→invariantes em mãos (com IDs), `source` + `source_sha` registrados, zero comandos executados.
 
-### 2. Acordar as seams (antes de escrever — passo que faltava)
+### 2. Acordar as seams (antes de escrever — Fake + Production Adapter)
 
-Esboce as seams onde a feature será testada: prefira existentes, no ponto mais alto possível, ideal UMA por módulo. Para cada seam: o que observa, por que é a mais alta, qual prior art de teste seguir, qual adapter/fake permite testar sem rede externa.
+Esboce as seams onde a feature será testada: prefira existentes, no ponto mais alto possível, ideal UMA por módulo. Para cada seam especifique obrigatoriamente os **dois lados**:
+1. **Test Double / Fake:** o que observa, por que é a mais alta, qual prior art de teste seguir e como permite testar 100% offline sem rede externa.
+2. **Production Adapter & Runtime Wiring:** qual é o adapter real em produção (ex.: loop de planner/worker, proxy MITM `:8788`, runner `:8789`, `PinnedDialer`, migrador `db.Open`) e onde ele é conectado no entrypoint (`cmd/`).
 
 Apresente ao usuário e SÓ prossiga com confirmação explícita. Se discordar, re-desenhe — nunca escreva spec em seam não confirmada.
 
-Done when: seams confirmadas por escrito pelo usuário.
+Done when: seams (Fake + Production Adapter + Wiring) confirmadas por escrito pelo usuário.
 
 ### 3. Gerar a spec em passes (sem fixar modelo/temperatura)
 
@@ -61,7 +64,7 @@ Com subagentes disponíveis, delegue a um reviewer read-only externo (sem acesso
 1. Template e ordem respeitados?
 2. Stories cobrem todos os pilares `P1..n`?
 3. Cada story é testável sem ler implementação?
-4. Seams acordadas antes da escrita?
+4. Seams acordadas antes da escrita (com par Fake + Production Adapter e Runtime Wiring em `cmd/`)?
 5. Testing Decisions trazem prior art + fonte independente (anti-tautologia)?
 6. Zero file paths/snippets (salvo exceção prototype)?
 7. Zero invenção vs discovery (com IDs)?

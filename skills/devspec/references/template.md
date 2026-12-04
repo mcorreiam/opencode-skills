@@ -39,6 +39,10 @@ Regras:
 - Schema changes + API contracts + interações específicas.
 - Stack e restrições (linguagem, banco, deps externas allow/deny).
 - Mapa Módulo→Fase (qual `M<n>` construído/estendido em qual `F<n>`).
+- **Runtime Wiring, Bootstrap & Operação (obrigatório para evitar binário stub):**
+  - Como o binário inicializa o banco sozinho (`db.Open` aplicando schema + migrations embutidas com SHA-256 fail-closed, sem depender de `psql` manual).
+  - Quais listeners/processos sobem em produção (ex.: HTTP `:8787`, proxy `:8788`, runner `:8789`), como chaves/segredos são carregados e como cada módulo `M1..Mn` é fiado em `cmd/` sem no-ops/hardcodes.
+  - Artefatos operacionais esperados no fecho (`Dockerfile`, `docker-compose.yml`, `.env.example`, `README.md`/`INSTALL.md`), a menos que explicitamente cortados em `6. Out of Scope`.
 - Garantias por Porta (idempotência, retries, timeouts, paginação, auth).
 - Arquivos que NÃO devem mudar (lista explícita).
 - SEM file paths, SEM snippets — EXCEÇÃO: snippet-de-prototype que É a decisão (state machine, reducer, schema, type shape), reduzido e citado com origem.
