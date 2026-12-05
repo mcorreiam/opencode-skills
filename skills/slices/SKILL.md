@@ -4,7 +4,7 @@ description: 'Slice a devspec into tracer-bullet vertical tickets with blocking 
 license: CC-BY-4.0
 metadata:
   author: mcorreiam
-  version: 0.2.0
+  version: 0.3.0
 ---
 
 # Slices — Spec → Tickets Verticais (do Walking Skeleton ao Produto de Produção)
@@ -42,7 +42,7 @@ Done when: ticket 00 proposto ou descartado por escrito.
 ### 3. Draftar slices verticais em 4 Ondas + edges
 
 Quebre em tickets verticais organizados em **4 Ondas de Maturidade** (para impedir que o projeto pare num *walking skeleton* com stubs):
-- **Onda 1 — Walking Skeleton & Invariantes nas Seams:** `S00` (harness + baseline schema + fakes nas seams) seguido dos slices tracer-bullet que provam cada invariante `INV1..n` com FakeStore (offline) + PGStore (banco real).
+- **Onda 1 — Walking Skeleton & Invariantes nas Seams:** `S00` (harness + baseline schema + fakes nas seams) seguido dos slices tracer-bullet que provam cada invariante `INV1..n` com FakeStore (offline) + PGStore (banco real). O `S00` exige: (a) check mecânico de fronteira do Monolito Modular (`internal/` em Go, `dependency-cruiser`/ESLint boundaries em TS, `import-linter` em Python) verde no CI; (b) quando houver UI, trava anti-hardcode de tokens (`stylelint color-no-hex` + script `check-tokens` bloqueando hex/rgb e paleta default fora do `:root`); (c) contrato executável de API (OpenAPI/JSON Schema/Zod) quando houver rota/porta; (d) comando único de subida local + seed determinístico de dev para acesso imediato.
 - **Onda 2 — Production Adapters & Bootstrap Autônomo:**
   - `db.Open` no startup do binário aplicando `schema + migrations` embutidas (`embed.FS`) com verificação de `sha256` fail-closed (proibido depender de `psql` manual como solução de deploy).
   - Adapters reais das seams: clientes/pools LLM com rotação e failover, listeners de rede reais (ex.: proxy MITM + CA, `PinnedDialer` em `net/http`), processos/containers de sandbox/runner, criptografia de segredos (`keys/`) e autenticação.
@@ -52,7 +52,7 @@ Quebre em tickets verticais organizados em **4 Ondas de Maturidade** (para imped
   - UI real com navegação, formulários completos, tabelas/grafos e estados do Apêndice A (proibido entregar `<pre>JSON.stringify</pre>` como interface final de usuário).
 - **Onda 4 — Empacotamento & Operação (Ops):** `Dockerfile`(s), `docker-compose.yml`, `.env.example`, `README.md`/`INSTALL.md` e smoke test E2E do stack completo (salvo corte explícito em *Out of Scope*).
 
-Para cada ticket: **What to build** (comportamento end-to-end, perspectiva do usuário) + **Blocked by** (tickets que gateiam de verdade, ou `None`) + **Seam(s)** (Fake + Production Adapter) + **TDD plan** (unit offline + integração PG + smoke vivo no binário) + **Acceptance criteria** (checkboxes, cada um com limiar exato; invariantes como critérios negativos) + **Status: ready-for-agent** + **Parent** (ref da spec) + **SCOPE out** + **BUDGET**.
+Para cada ticket: **What to build** (comportamento end-to-end, perspectiva do usuário) + **Blocked by** (tickets que gateiam de verdade, ou `None`) + **Seam(s)** (Fake + Production Adapter) + **TDD plan** (4 níveis aplicáveis: unit offline + integração PG + contrato API quando houver rota/porta + teste de tela Playwright/`vibetest` quando houver tela `T<n>`, além de smoke vivo no binário) + **Acceptance criteria** (checkboxes, cada um com limiar exato; invariantes como critérios negativos) + **Status: ready-for-agent** + **Parent** (ref da spec) + **SCOPE out** + **BUDGET**.
 
 Regras de granularidade: se o ticket precisa de `compact` para ser entendido, split. Exceção **wide refactor**: sequenciar como **expand–contract** (expand ao lado do velho → migrates em batches por blast radius, cada um bloqueado pelo expand, CI verde batch a batch → contract bloqueado por todos os migrates; se nem batches ficam verdes sozinhos, integration branch + ticket final integrate-and-verify).
 
@@ -85,7 +85,7 @@ Bata spec contra tickets (reviewer fresh-eyes ou auto com evidência por linha):
    - Existe slice para bootstrap autônomo do banco (`db.Open` com migrations embutidas + SHA-256 fail-closed, sem `psql` manual)?
 4. **UI & Ops Check:** a UI final substitui qualquer placeholder `JSON.stringify` por interface utilizável com todos os estados do Apêndice A? Há slice para `Dockerfile`/`docker-compose.yml`/`.env.example`/`README.md` quando aplicável?
 5. **Verticalidade, Janela e DAG:** nenhum ticket horizontal? Todo ticket cabe numa fresca? Edges formam DAG válido sem ciclo?
-6. **Verificação em 3 níveis por slice:** cada ticket exige `gofmt/vet` + `testes unit/PG (-count=1 2x)` + `smoke vivo no binário + linha confirmada no banco` + commit savepoint?
+6. **Verificação em 4 níveis por slice:** cada ticket exige `gofmt/vet` + `testes unit/PG (-count=1 2x)` + `contrato API (OpenAPI/JSON Schema/Zod) quando houver rota/porta` + `teste de tela Playwright/`vibetest` quando houver tela `T<n>` + `smoke vivo no binário + linha confirmada no banco` + commit savepoint; no fecho da UI (Onda 3/4), `vibetest ux-audit` (`1920x1080` + `390x844`) sem `REPROVADO`.
 
 Apresente tabela e ajuste. Checklist (0/1/2, corte >= 16): 1. Todos verticais? 2. Todos demoáveis sozinhos? 3. Todos cabem numa fresca? 4. Edges corretos/DAG válido? 5. Invariantes como critérios com limiar? 6. Fonte independente por critério (anti-tautologia)? 7. Seams com Fake + Production Adapter? 8. Zero pacote órfão / zero stub em `cmd/` / bootstrap `db.Open` coberto? 9. UI real (sem `JSON.stringify` final) + Ops (`Dockerfile`/compose) cobertos? 10. Quiz feito antes de publicar?
 
@@ -119,7 +119,7 @@ Casos que originaram a regra: S05 (NUL rejeitado em coluna `text` → separador 
 **Parent:** <ref da spec>
 **What to build:** <comportamento end-to-end, perspectiva do usuário>
 **Seams:** <seams acordadas que este ticket exercita (M<n>)>
-**TDD plan:** <fixture/fake na seam, sem rede externa>
+**TDD plan:** <4 níveis aplicáveis: unit + integração + contrato API se rota/porta + tela Playwright/vibetest se T<n>; fixture/fake na seam, sem rede externa>
 **Blocked by:** <NNs/títulos ou "None (can start immediately)">
 **Scope out:** <o que NÃO tocar neste slice>
 **Budget:** <se bloquear, devolva perguntas em vez de adivinhar>
@@ -148,7 +148,7 @@ Casos que originaram a regra: S05 (NUL rejeitado em coluna `text` → separador 
 
 ## TDD plan
 
-<fixture/fake, sem rede>
+<4 níveis aplicáveis: unit + integração + contrato API se rota/porta + tela Playwright/vibetest se T<n>; fixture/fake, sem rede>
 
 ## Acceptance criteria
 

@@ -4,7 +4,7 @@ description: 'Route demands through the local pipeline discovery → devspec →
 license: CC-BY-4.0
 metadata:
   author: mcorreiam
-  version: 0.1.0
+  version: 0.2.0
 ---
 
 # Esteira Dev — roteador discovery → devspec → slices → execução
@@ -41,7 +41,15 @@ Done when: one phase invoked with its pointer, its own gate reached, no second p
 
 Keep `discovery → devspec → slices` in the SAME window with no `clear` or `/compact` mid-planning (compact only at a phase boundary near the smart zone); every phase hands off by pointer (`path` + `source_sha`, stale sha forces revalidation). Enforce human gates between phases: brownfield/prototype destination choice, seam agreement (Fake + Production Adapter + wiring), slices quiz + Anti-Stub audit. After `slices` publishes, END planning here and dispatch execution: `implement-spec` (frontier + implementers per worktree + merger) or single-ticket `implement` — both carry `disable-model-invocation: true`, so instruct the user (or coordinator panel) to run them in FRESH windows per ticket/worktree, then `code-review` and real-environment validation before closing; this router never takes `herdr` control.
 
-Done when: planning stayed in one window with pointer handoffs and all gates confirmed, execution dispatched to fresh windows ending in `code-review` plus real validation.
+Modo de Cadência (escolha explícita na entrada da Execução, registrada no reply): `checkpoint-vertical` — pausa após cada vertical entregue com ambiente local ativo, URL + seed/credenciais + passo de acesso para o usuário validar antes da próxima; `autonomo-marco` — percorre a frontier/onda perguntando o mínimo possível, só para em bloqueio `BUDGET`, credencial externa ou decisão irreversível, apoiado pelos 4 níveis de teste + `vibetest` + `code-review`.
+
+Done when: planning stayed in one window with pointer handoffs and all gates confirmed, cadence mode recorded, execution dispatched to fresh windows ending in `code-review` plus real validation.
+
+## Step 4 — Retro de Marco & Replan
+
+Ao entregar marco grande (fim de onda/v1) ou sob pedido, auditar `PROD/STUB`, fazer 1–3 buscas web (`tvly`/`websearch`/`context7`) para checar libs/APIs/limites atualizados, rodar `retro` de harness/guardrails e abrir gate humano para: (A) avançar próxima onda, (B) replanejar parcial (`devspec`/`slices` marcando a anterior `superseded`), ou (C) reabrir `discovery` em modo brownfield preservando módulos `PROD`.
+
+Done when: marco auditado `PROD/STUB`, buscas registradas com fontes, decisão humana A/B/C explícita antes de avançar.
 
 ## State
 
