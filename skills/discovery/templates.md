@@ -2,7 +2,7 @@
 
 Use estes moldes para estruturar `README.md`, `ARQUITETURA.md` e `AGENTS.md` com simetria 1:1 por IDs estáveis (`P`/`T`/`M`/`PORT`/`INV`).
 
-> Convenção v1.2: todo Pilar `P<n>`, Tela `T<n>`, Módulo `M<n>`, Porta `PORT<n>` e Invariante `INV<n>` tem ID estável. Referências cruzadas sempre pelo ID. Auditoria checa órfãos por grep.
+> Convenção v1.3: todo Pilar `P<n>`, Tela `T<n>`, Módulo `M<n>`, Porta `PORT<n>` e Invariante `INV<n>` tem ID estável. Referências cruzadas sempre pelo ID. Auditoria checa órfãos por grep. Padrão: **Monolito Modular** (front+back no mesmo repo, isolamento entre `M1..Mn`, topologia front↔back explícita). Com `T1..Tn`, há Direção Visual aprovada (DS herdado ou `DS.html` gerado).
 
 ---
 
@@ -41,6 +41,7 @@ Toda informação exibida responde a uma única pergunta do usuário: **"<Pergun
 - **Decisão Rápida:** ...
 - **Navegação Integrada:** ... (T<n> ↔ PORT<n>)
 - **Linguagem Direta:** ... (termos do GLOSSARY.md)
+- **Direção Visual (condicional, só com T1..Tn):** tokens semânticos + path do DS herdado ou `DS.html` gerado (se N/A, omita esta linha).
 
 ---
 
@@ -83,6 +84,11 @@ O `ARQUITETURA.md` explica como o sistema funciona de ponta a ponta em linguagem
 - **Localidade (*Locality*):** Cada regra de negócio tem um único módulo dono (*Single Source of Truth*).
 - **Costuras Reais (*Seams & Adapters*):** Tomadas trocáveis apenas onde há dependência externa real, com Plano B embutido no próprio Adapter. Regra: 1 adapter = seam hipotética (documentar como tal); 2 adapters (prod + test) = seam real.
 
+### C. Monolito Modular (fronteiras + topologia front↔back)
+- **Mesmo repositório:** front-end e back-end moram no mesmo repo.
+- **Isolamento entre `M1..Mn`:** comunicação só via `INTERFACE` pública ou eventos internos; proibido import interno cruzado; proibido FK/join entre tabelas de donos distintos.
+- **Topologia front↔back (escolha A ou B):** **A)** SSR/template único (mesmo processo) ou **B)** SPA/Next no mesmo repo via contrato tipado (tipos compartilhados + `PORT1..n` como boundary).
+
 ---
 
 ## 2. Diagrama Geral: Das Fontes até a Tela do Usuário
@@ -120,6 +126,7 @@ flowchart TB
 ### M1 — <Nome do Módulo Profundo> (`<paths seed>`)
 - **SSOT:** <o único cálculo/regra dono, 1 frase>
 - **INTERFACE:** <métodos/rotas expostos, com tipos de input/output + error modes>
+- **FRONTEIRA:** <só expõe INTERFACE/eventos; sem import interno cruzado; tabelas próprias, sem FK/join cross-owner>
 - **SEAM:** <onde fica a seam externa; quais adapters existem (prod vs test)>
 - **GARANTIAS:** <idempotência | ordering | retries/timeouts | imutabilidade/snapshot>
 - **PLANO B:** <fallback determinístico dentro do adapter>
@@ -131,7 +138,7 @@ flowchart TB
 
 ## 5. Como os Dados Ficam Organizados e Como o Cliente Consome (<K> Portas de Entrega)
 
-(PORT<n> ↔ T<n> ↔ P<n> ↔ M<n> — 1:1, sem órfãos)
+(PORT<n> ↔ T<n> ↔ P<n> ↔ M<n> — 1:1, sem órfãos. Topologia: A SSR/template único ou B SPA/Next via contrato tipado.)
 
 ```
 Postgres único ─┬─ PORT1 ... ────────────▶ T1 (P1)
@@ -151,6 +158,8 @@ Postgres único ─┬─ PORT1 ... ────────────▶ T1 (
 - source: <paths>
 - pergunta-guia: ...
 - P/T/M/PORT/INV: <listas de IDs + nomes>
+- front-back: <A SSR/template único | B SPA/Next via contrato tipado + path dos tipos>
+- design-system: <path do DS herdado | path do DS.html gerado | N/A sem UI>
 - tracker: <onde slices vai publicar>
 ```
 
@@ -173,6 +182,7 @@ Guia operacional para agentes no repositório **<Nome do Projeto>**.
 - **Fontes de dados, módulos (M1..Mn), planos B (fallbacks) ou portas (PORT1..n):** leia [`ARQUITETURA.md`](./ARQUITETURA.md).
 - **Glossário vivo / ADRs:** consulte `GLOSSARY.md` / `docs/adr/` somente para pesquisa.
 - **Referência histórica/homologação (se houver):** consulte `<caminho>` somente para pesquisa.
+- **Direção Visual/tokens (só com UI):** consulte `<path do DS herdado | DS.html gerado>` para tokens semânticos (`:root`) — omita se N/A.
 
 ## Propósito
 
@@ -181,6 +191,7 @@ Entregar um **Monolito** que <resumo em 1 frase das responsabilidades e das K po
 ## Princípios de Design (`codebase-design` + Navalha de Occam)
 
 - **Navalha de Occam:** Prefira um único processo, um único banco de dados e pacotes prontos de leitura. Resolva com a estrutura que exige menos peças móveis.
+- **Monolito Modular:** Front+back no mesmo repo. `M1..Mn` só via `INTERFACE`/eventos — sem import interno cruzado, sem FK/join cross-owner.
 - **Deep Modules (Módulos Profundos):** Concentre o trabalho pesado atrás de uma **Interface** pequena por módulo:
   1. **M1 <nome>:** <responsabilidade única + SEAM>.
   2. **M2 <nome>:** <responsabilidade única + SEAM>.

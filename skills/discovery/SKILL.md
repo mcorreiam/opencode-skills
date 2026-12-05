@@ -4,7 +4,7 @@ description: 'Product and architecture discovery via relentless grilling, Occam'
 license: CC-BY-4.0
 metadata:
   author: mcorreiam
-  version: 1.2.0
+  version: 1.3.0
 ---
 
 # Discovery — Produto, Arquitetura (Occam + Deep Modules) e AGENTS.md
@@ -66,12 +66,13 @@ Fatos do ambiente e do mundo externo são seu trabalho, nunca do usuário:
 Ao longo das rodadas, feche obrigatoriamente estas 7 dimensões:
 1. **Pergunta-Guia Única e Pilares do Produto:** Qual é a única pergunta do usuário final que o produto responde? Quais são os pilares/telas essenciais e o que deve ser cortado por ser gordura? Atribua IDs `P1..Pn` / `T1..Tn`.
 2. **Fontes de Dados e Planos B (Fallbacks):** De onde vem cada dado essencial e qual é o cálculo interno ou fotografia de contingência se a fonte externa atrasar, zerar ou cair?
-3. **Módulos Profundos (Deep Modules):** Quais são os módulos internos (tipicamente 3 a 4), qual é a responsabilidade única (*Single Source of Truth*) de cada um e qual a ordem de dependência entre eles? Atribua IDs `M1..Mn`. Para cada um, capture o bloco `SSOT | INTERFACE | SEAM | GARANTIAS | PLANO B` (ver `templates.md`).
-4. **Portas de Entrega para o Cliente:** Quais são os pacotes prontos de leitura que o sistema serve para que o cliente/celular apenas exiba dados mastigados? Atribua IDs `PORT1..n`.
+3. **Módulos Profundos + Monolito Modular:** Quais são os módulos internos (tipicamente 3 a 4), qual é a responsabilidade única (*Single Source of Truth*) de cada um e qual a ordem de dependência entre eles? Atribua IDs `M1..Mn`. Padrão de arquitetura: **Monolito Modular** — front-end e back-end no mesmo repositório. Isolamento estrito: `M1..Mn` comunicam-se só via `INTERFACE` pública ou eventos internos; proibido import interno cruzado (internals de outro módulo) e proibido FK/join entre tabelas de donos distintos (cada módulo é dono do próprio schema). Defina a topologia front↔back: **A)** SSR/template único (mesmo processo, sem contrato HTTP tipado) ou **B)** SPA/Next no mesmo repo via contrato tipado (tipos compartilhados + `PORT1..n` como boundary). Para cada módulo, capture o bloco `SSOT | INTERFACE | SEAM | GARANTIAS | PLANO B` (ver `templates.md`).
+4. **Portas de Entrega para o Cliente:** Quais são os pacotes prontos de leitura que o sistema serve para que o cliente/celular apenas exiba dados mastigados? Atribua IDs `PORT1..n`. Se topologia **B** (SPA/Next), as `PORT1..n` são o contrato tipado front↔back.
 5. **Invariantes de Domínio (Gotchas Críticos):** Quais são as regras de negócio inegociáveis, janelas temporais exatas e armadilhas de dados externos que nunca podem ser violadas? Atribua IDs `INV1..n`, sempre com limiar numérico exato e escrita `DEVE/MUST` (nunca `should`). Cada invariante precisa ter fonte independente de verdade (para virar teste sem tautologia).
 6. **Gate de Protótipo:** Se alguma questão só se resolve runnable (state model, threshold, UX que precisa ver), NÃO chute: marque como `prototype-needed`, registre em Further Notes e desvie via `handoff → prototype → handoff` antes de cristalizar. Referencie o snippet-decisivo no doc citando a origem.
 7. **Glossário vivo:** A cada termo que cristaliza (leading word do domínio), atualize `GLOSSARY.md` (ou seção de termos / `CONTEXT.md`) NA HORA, não no final. Decisão dura de reverter + surpreendente sem contexto + fruto de trade-off real (as 3 juntas) → `docs/adr/NNNN-titulo.md`. Condição tão estrita que zero ADRs é o normal.
 
+- **Subpasso condicional — Direção Visual & UI/UX (só se houver `T1..Tn`):** Se o produto tem telas, não cristalize `README.md` §3/§4 sem aprovação visual humana. Acione o subagente `frontend-designer` (ou assuma o papel com 1–3 buscas web de referências do nicho) para decidir: **(A)** herdar um Design System existente (ex.: `/home/marco/projects/Design System/DS.html`) ou **(B)** gerar Spec Visual executável — `DS.html` single-file Desktop+Mobile com tokens semânticos em `:root`, ou variantes estruturais registradas em `prototype/UI.md`. Saída: path do DS herdado/gerado + tokens aprovados pelo humano antes da `devspec`.
 - **Gatilho condicional produto-agentivo:** Se o discovery identificar executor autônomo de ferramentas (planejador, worker, tool-calls — caso ARTEX), adicione à frontier obrigatoriamente: decision boundary (tabela Ação|Autoridade|Gatilho de escalação), tool & permission inventory (ferramenta|IO|permissão mínima), budgets/thresholds + wrap-up forçado, human override/takeover (steer/pause/cancel), audit trail (`decided_by: human/rule/model/system`), boundary de saída não-confiável (ex.: marcadores `UNTRUSTED_OUTPUT`).
 - **Encaminhamento *Brownfield*:** quando o Step 1 encontrar fricções arquiteturais ou *drifts*, inclua na **frontier** da *design tree* uma questão explícita com recomendação opinativa (`➡️`) para o usuário escolher o destino dos achados:
   - **Apenas documentar (*as-is*):** registrar o funcionamento atual nos 3 artefatos raiz.
@@ -79,7 +80,7 @@ Ao longo das rodadas, feche obrigatoriamente estas 7 dimensões:
   - **Registrar exceção intencional (ADR):** preservar o desenho atual e documentar a razão em `docs/adr/`.
   - **Rebuild Limpo & Melhorado (Clone & Rebuild):** tratar o repositório existente apenas como **referência/oráculo somente-leitura** (ex.: caso `ARTEX-discovery.md`), podar gordura, permitir ao desenvolvedor injetar melhorias e cortes no grilling, e gerar os artefatos (`README/ARQUITETURA/AGENTS` ou `<PROJETO>-discovery.md`) para construir um sistema novo e limpo em diretório próprio — usando o comportamento validado do legado como *fonte independente de verdade (oráculo)* para os testes das Seams do projeto novo.
 
-Done when: a frontier da design tree está vazia e o usuário confirmou o entendimento compartilhado das 7 dimensões (e do encaminhamento *brownfield*, quando aplicável).
+Done when: a frontier da design tree está vazia e o usuário confirmou o entendimento compartilhado das 7 dimensões (e do encaminhamento *brownfield*, quando aplicável, + direção visual aprovada, quando houver `T1..Tn`).
 
 ### 3. Redigir `README.md` (Pedido de Produto)
 
@@ -98,7 +99,8 @@ Siga a estrutura de [`templates.md#2-arquiteturamd`](templates.md) para criar ou
 - Explique a filosofia (**Navalha de Occam** + **Módulos Profundos** com diagrama ASCII da caixa-preta).
 - Inclua o **Diagrama Geral em Mermaid** ligando Fontes Externas $\rightarrow$ Módulos Internos + Banco Único $\rightarrow$ Vitrine de Entrega (Portas Prontas) $\rightarrow$ Telas do Cliente, com IDs `M1..n` / `PORT1..n`.
 - Monte a tabela **Mapa das Fontes e Planos B** (`O que precisamos saber | De onde vem o dado | Qual é o Plano B`).
-- Detalhe cada **Módulo Profundo** com o bloco `SSOT | INTERFACE | SEAM (adapters prod vs test) | GARANTIAS | PLANO B`, deixando explícito quem é o dono único (*Single Source of Truth*) de cada cálculo e onde ocorrem snapshots/freezes imutáveis.
+- Detalhe cada **Módulo Profundo** com o bloco `SSOT | INTERFACE | SEAM (adapters prod vs test) | GARANTIAS | PLANO B`, deixando explícito quem é o dono único (*Single Source of Truth*) de cada cálculo e onde ocorrem snapshots/freezes imutáveis. Aplique o **Monolito Modular**: front-end e back-end no mesmo repositório; módulos `M1..Mn` só se comunicam via `INTERFACE` ou eventos internos — sem import interno cruzado e sem FK/join entre tabelas de donos distintos.
+- Declare a **topologia front↔back** em seção própria: **A)** SSR/template único ou **B)** SPA/Next no mesmo repo via contrato tipado (tipos compartilhados + `PORT1..n` como boundary).
 - Desenhe o diagrama das **Portas de Entrega** mapeadas 1:1 com as telas do `README.md` (`T<n> ↔ PORT<n> ↔ M<n> ↔ P<n>`).
 
 Done when: `ARQUITETURA.md` está salvo na raiz, todas as fontes têm Plano B determinístico, cada módulo tem bloco de contrato + responsabilidade única sem sobreposição.
@@ -142,6 +144,8 @@ Feche com o bloco de entrega para a próxima skill (paths, não conteúdo). Não
 - pergunta-guia: <1 frase>
 - pilares/telas: P1..Pn / T1..Tn (nomes, 1 linha cada)
 - módulos/portas: M1..Mn / PORT1..n (nomes)
+- front-back: <A SSR/template único | B SPA/Next via contrato tipado + path dos tipos>
+- design-system: <path do DS herdado | path do DS.html gerado | N/A sem UI>
 - invariantes-âncora: INV1..n (regra curta + limiar)
 - glossário/ADRs: <paths>
 - tracker: <onde slices vai publicar>
