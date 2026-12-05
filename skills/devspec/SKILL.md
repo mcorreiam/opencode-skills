@@ -4,7 +4,7 @@ description: 'Turn discovery into a build-ready technical spec in the to-spec st
 license: CC-BY-4.0
 metadata:
   author: mcorreiam
-  version: 0.3.0
+  version: 0.4.0
 ---
 
 # DevSpec — Discovery → Spec Build-Ready (padrão `to-spec` + apêndices BR)
@@ -51,7 +51,7 @@ Done when: seams (Fake + Production Adapter + Wiring) confirmadas por escrito pe
 Gere por passes (um por seção, depois junta + auditoria). Não fixe `temperature`/`max_tokens`/`reasoning_effort`/nomes de modelos na skill — deixe para o harness. Se o modelo truncar, regenere por seção.
 
 Siga o template rígido de [`references/template.md`](references/template.md), nesta ordem:
-1. Problem Statement — 2. Solution — 3. User Stories (`US01..n`, formato `Como <ator>, quero <comportamento>, para <benefício>`, uma por comportamento, cobrindo TODOS os pilares + invariantes como stories negativas) — 4. Implementation Decisions (módulos/interfaces/ADRs/schema/API, SEM file paths, SEM snippets — EXCEÇÃO: snippet-de-prototype que É a decisão, reduzido e citado) — 5. Testing Decisions (o que é bom teste aqui, só comportamento externo via seam; quais módulos/seams; prior art; fonte independente de verdade por invariante — anti-tautologia) — 6. Out of Scope (explícito; tudo cortado por Occam + o que fica para depois) — 7. Further Notes — Apêndice A Telas (`T1..n`: objetivo, elementos, ações, estados vazio/loading/erro/fallback Plano B) — Apêndice B Contratos de dados + interfaces `M1..n` + garantias (idempotência/retries/timeouts/imutabilidade) + arquivos que NÃO devem mudar + não-objetivos por fase.
+1. Problem Statement — 2. Solution — 3. User Stories (`US01..n`, formato `Como <ator>, quero <comportamento>, para <benefício>`, uma por comportamento, cobrindo TODOS os pilares + invariantes como stories negativas) — 4. Implementation Decisions (módulos/interfaces/ADRs/schema/API + **regras de Monolito Modular**: fronteira mecânica de imports entre `M1..Mn`, zero FK cruzada entre módulos, topologia front↔back acordada; SEM file paths, SEM snippets — EXCEÇÃO: snippet-de-prototype que É a decisão, reduzido e citado) — 5. Testing Decisions (o que é bom teste aqui, só comportamento externo via seam; quais módulos/seams; prior art; fonte independente de verdade por invariante — anti-tautologia; **4 níveis de verificação por slice aplicável**: (1) Unit offline na seam, (2) Integração real DB/adapter, (3) Contrato de API executável — OpenAPI/JSON Schema/Zod validando request+response reais contra o Apêndice B, (4) Teste de Tela/E2E — Playwright/`vibetest` com locators semânticos `getByRole` cobrindo os estados do Apêndice A) — 6. Out of Scope (explícito; tudo cortado por Occam + o que fica para depois) — 7. Further Notes — Apêndice A Telas (`T1..n`: objetivo, elementos, ações, estados vazio/loading/erro/fallback Plano B + **Contrato Visual & Acessibilidade condicional quando houver UI**: tokens semânticos, contraste AA, tema, toque, semântica APG, reduced-motion) — Apêndice B Contratos de dados + interfaces `M1..n` + garantias (idempotência/retries/timeouts/imutabilidade) + arquivos que NÃO devem mudar + não-objetivos por fase.
 
 Restrições: zero invenção; cada story tem aceite independente; cada invariante aparece como story ou critério com limiar idêntico ao discovery (sem número órfão).
 
@@ -65,7 +65,7 @@ Com subagentes disponíveis, delegue a um reviewer read-only externo (sem acesso
 2. Stories cobrem todos os pilares `P1..n`?
 3. Cada story é testável sem ler implementação?
 4. Seams acordadas antes da escrita (com par Fake + Production Adapter e Runtime Wiring em `cmd/`)?
-5. Testing Decisions trazem prior art + fonte independente (anti-tautologia)?
+5. Testing Decisions trazem prior art + fonte independente (anti-tautologia) + 4 níveis de verificação por slice aplicável (unit seam / integração real / contrato de API executável vs Apêndice B / tela-E2E vs Apêndice A)?
 6. Zero file paths/snippets (salvo exceção prototype)?
 7. Zero invenção vs discovery (com IDs)?
 8. Out of Scope explícito e sem quebrar pilar?
@@ -97,6 +97,9 @@ Feche com o bloco de entrega para `slices` (paths, nomes — sem colagem):
 - seams: <seams acordadas por M<n>>
 - invariantes: INV1..n (cenário + limiar)
 - cortes v1: <o que ficou fora>
+- front-back: <topologia acordada front↔back por T<n>/M<n>, quando aplicável>
+- contratos-api: <rotas/schemas do Apêndice B cobertos pelo nível 3, quando aplicável>
+- design-system: <tokens/tema/regras A11y do Apêndice A, quando houver UI T1..Tn>
 ```
 
 Done when: zero pilar/invariante órfão, spec publicada e referenciável (URL ou path), handoff emitido.

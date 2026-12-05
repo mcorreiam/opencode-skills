@@ -5,6 +5,7 @@
 ```yaml
 ---
 artifact: devspec
+version: 0.4.0
 source: <path do discovery>
 source_sha: <sha256 ou git rev do source na geração>
 status: draft | approved | stale | superseded
@@ -44,6 +45,10 @@ Regras:
   - Quais listeners/processos sobem em produção (ex.: HTTP `:8787`, proxy `:8788`, runner `:8789`), como chaves/segredos são carregados e como cada módulo `M1..Mn` é fiado em `cmd/` sem no-ops/hardcodes.
   - Artefatos operacionais esperados no fecho (`Dockerfile`, `docker-compose.yml`, `.env.example`, `README.md`/`INSTALL.md`), a menos que explicitamente cortados em `6. Out of Scope`.
 - Garantias por Porta (idempotência, retries, timeouts, paginação, auth).
+- **Monolito Modular (regras mecânicas, sem exceção silenciosa):**
+  - Fronteira mecânica de imports entre `M1..Mn`: módulo só consome outro via sua `INTERFACE` pública acordada; import direto de internals de outro módulo é violação e deve estar listado em "Arquivos que NÃO devem mudar" como guarda.
+  - Zero FK cruzada entre módulos: nenhuma tabela de um `M<n>` referencia por FK tabela de outro `M<m>`; integração inter-módulos é por ID opaco + leitura via porta/interface, nunca por join/FK.
+  - Topologia front↔back acordada: para cada `T<n>` declarar qual `M<n>`/`PORT<n>` a serve (REST/RPC/evento), formato de erro e estratégia de fallback Plano B — sem tela órfã de backend nem rota órfã de tela.
 - Arquivos que NÃO devem mudar (lista explícita).
 - SEM file paths, SEM snippets — EXCEÇÃO: snippet-de-prototype que É a decisão (state machine, reducer, schema, type shape), reduzido e citado com origem.
 
@@ -54,6 +59,11 @@ Regras:
 - Prior art (testes similares existentes no codebase).
 - Fonte independente de verdade por invariante (anti-tautologia: esperado vem de literal known-good / worked example / spec — nunca recomputado com a mesma fórmula do código).
 - Mocks só na seam externa, nunca em colaborador interno. Refactoring fora do loop.
+- **4 níveis de verificação por slice aplicável (pular nível só com justificativa explícita em Out of Scope):**
+  1. **Unit offline na seam:** via Test Double/Fake acordado, 100% offline, cobre regras do `M<n>` e cenários `Given/When/Then` dos invariantes.
+  2. **Integração real DB/adapter:** contra banco/adapter reais (bootstrap `db.Open` + migrations), cobre persistência, retries/timeouts e garantias por Porta.
+  3. **Contrato de API executável:** schema OpenAPI / JSON Schema / Zod validando request+response REAIS contra o Apêndice B (status, shape, error modes) — resposta fora do contrato reprova.
+  4. **Teste de Tela / E2E:** Playwright / `vibetest` com locators semânticos `getByRole` (proibido seletor CSS frágil como alvo primário), cobrindo os estados do Apêndice A (vazio/loading/erro/fallback) e os critérios A11y do Contrato Visual quando houver UI.
 
 ## 6. Out of Scope
 
@@ -70,6 +80,13 @@ Para cada tela:
 - **Elementos:** ...
 - **Ações:** ...
 - **Estados:** vazio / loading / erro / fallback Plano B (qual `PORT<n>` serve, o que o celular exibe se a fonte cair).
+- **Contrato Visual & Acessibilidade (condicional — obrigatório quando houver UI `T1..Tn`):**
+  - Tokens semânticos em `:root`: `bg`, `card`, `bg-alt`, `text`, `text-muted`, `border`, `border-strong`, `accent`, `accent-hover`, `accent-active`, `on-accent` (sem cor hardcoded fora dos tokens).
+  - Contraste AA normal/hover: proibido `hover:opacity-*` em CTA (hover muda para `accent-hover`/`accent-active` sólido); `border-strong` ≥3:1 em inputs/controles (WCAG 1.4.11).
+  - Tema explícito: `color-scheme` travado no escopo da UI (claro/escuro declarado, sem modo ambíguo).
+  - Alvo de toque ≥44x44px em controles interativos.
+  - Semântica APG: `role="dialog" aria-modal="true"` + focus trap + `inert` quando fechado; `tablist`/`tabpanel` com navegação por setas; `aria-live="polite"` em feedback assíncrono; `focus-visible:ring` em foco por teclado.
+  - `prefers-reduced-motion`: desliga/reduz animação e transição.
 
 ## Apêndice B — Contratos de dados + interfaces (M1..Mn / PORT1..n)
 
@@ -88,4 +105,7 @@ Para cada tela:
 - seams: ...
 - invariantes: ...
 - cortes v1: ...
+- front-back: <topologia acordada front↔back por T<n>/M<n>, quando aplicável>
+- contratos-api: <rotas/schemas do Apêndice B cobertos pelo nível 3, quando aplicável>
+- design-system: <tokens/tema/regras A11y do Apêndice A, quando houver UI T1..Tn>
 ```
