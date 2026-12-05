@@ -1,0 +1,3 @@
+interface:
+  display_name: "Esteira Dev"
+  short_description: "Route demands discovery → devspec → slices → implement"

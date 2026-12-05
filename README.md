@@ -28,6 +28,9 @@ opencode-skills/
     ├── discovery/
     │   ├── SKILL.md
     │   └── templates.md
+    ├── esteira-dev/
+    │   ├── SKILL.md
+    │   └── agents/openai.yaml
     ├── evolution-api/
     │   ├── SKILL.md
     │   └── references/evolution-api-reference.md
@@ -61,6 +64,7 @@ opencode-skills/
 | `create-skill` | Cria ou refatora skills enxutas para agentes combinando os princípios de escrita e poda do Matt Pocock (`writing-for-agents`) com validação e empacotamento autônomos. |
 | `discovery` | Conduz o discovery de produto e arquitetura via entrevista implacável (`grill-with-docs`), Navalha de Occam, Deep Modules (`codebase-design`) e `writing-for-agents` para gerar `README.md`, `ARQUITETURA.md` e `AGENTS.md` sincronizados. |
 | `devspec` | Transforma discovery em spec build-ready no padrão `to-spec` (Problem/Solution/Stories/Decisions/Testing/Out-of-scope) + apêndices Telas/Contratos, com seams acordadas e publicação `ready-for-agent`. |
+| `esteira-dev` | Roteia demandas pelo pipeline local `discovery -> devspec -> slices -> implement-spec/implement -> code-review` com gates humanos e higiene de janela (sem executar o trabalho das fases). |
 | `evolution-api` | Guia da Evolution API para WhatsApp — webhooks, envio de mensagens e diagnóstico (com `references/evolution-api-reference.md`). |
 | `flow-mattpocock` | Conduz demandas pelo pipeline Matt Pocock (classifica, roteia, preserva gates e invariantes). |
 | `gsheets-edit` | Edita Google Sheets via API `USER_ENTERED` — fórmulas, decimais com vírgula, abas, design com filtros, gráficos e estatísticas. |
