@@ -16,6 +16,9 @@ opencode-skills/
 │   └── orquestrador-doctor    # Passos 0 e 1 da skill orquestrador
 ├── plugin/
 │   └── see-image.js           # vision bridge para modelos sem visão
+├── variants/
+│   └── orquestrador-gemini/   # variante da skill orquestrador para o Gemini
+│       └── SKILL.md
 └── skills/
     ├── audit-agent-context/
     │   ├── SKILL.md
@@ -104,6 +107,12 @@ cp -p bin/* ~/.local/bin/
 ```
 
 Symlink (`ln -sfn "$PWD/bin/<script>" ~/.local/bin/<script>`) evita drift entre repo e instalado.
+
+## Variantes
+
+`variants/` guarda versões de uma skill adaptadas a outro harness. Fica fora de `skills/` de propósito: o loader do OpenCode não deve registrar duas skills com o mesmo `name`.
+
+- `variants/orquestrador-gemini/` — versão anterior da skill `orquestrador`, adaptada ao Gemini (`invoke_subagent`, `ask_question`, caminho do gemini para a skill `herdr`, agentes subidos com `herdr agent start`, sem helper). Instalada em `~/.gemini/config/skills/orquestrador` por symlink. **Atenção:** o modelo alvo declarado (`opencode-go/muse-spark-1.3-contributor`, `xhigh`) não existe mais no catálogo — a variante precisa de atualização antes de ser usada.
 
 ## Adicionando uma nova skill
 
