@@ -14,7 +14,7 @@ Você opera no **painel coordenador** (`$HERDR_PANE_ID`) da aba `$HERDR_TAB_ID`.
 
 **Por quê:** escrever o brief e delegar são duas verificações da mesma tarefa — uma pelo orquestrador, outra pelo executor; o preparo existe para que isso aconteça com a grade já pronta.
 
-**Divergência** (estado observado fora do alvo em `agent get`/`Build ·`: modelo ou variante que não batem, `agent_not_ready`, tela inesperada, painel `ocupado:<bin>` que precise ser fechado): leia `herdr agent get <papel>` e `herdr agent read <papel> --source visible --lines 40`, relate o que viu e consulte o usuário (`question` quando disponível) antes de agir. O estado observado manda sobre o exit code do helper: helper falhou mas a tela confirma o alvo → releia a tela uma vez e siga.
+**Divergência** (estado observado fora do alvo em `agent get`/`Build ·`: modelo ou variante que não batem, `agent_not_ready`, tela inesperada, painel `ocupado:<bin>` que precise ser fechado): leia `herdr agent get <papel>` e `herdr agent read <papel> --source visible --lines 40`, relate o que viu e consulte o usuário (`question` quando disponível) antes de agir. Exceção: o estado observado manda sobre o exit code do helper — se o helper falhou mas a tela confirma modelo e variante e o agente está `idle`, releia a tela uma vez e siga.
 
 A skill `herdr` é a fonte da verdade para sintaxe e semântica dos comandos `herdr` citados aqui.
 

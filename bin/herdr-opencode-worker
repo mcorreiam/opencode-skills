@@ -14,6 +14,8 @@ Sobe um worker OpenCode standalone num painel Herdr com modelo/variante fixos:
 exporta OPENCODE_CONFIG_CONTENT no shell do painel, inicia
 \`opencode --standalone\`, aguarda ficar idle, dispensa o modal "What's new"
 e confere a linha \`Build · <modelo> · <variante>\` na tela.
+A conferência relê a tela por até ~45s e faz uma releitura final, para não
+falhar quando a TUI desenha a linha no limite do ciclo.
 
 Opções:
   --pane <ID>        painel Herdr em prompt de shell (obrigatório)
