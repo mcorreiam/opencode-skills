@@ -1,0 +1,136 @@
+#!/usr/bin/env bash
+# herdr-opencode-worker — sobe um worker OpenCode standalone no Herdr com modelo/variante fixos.
+set -euo pipefail
+
+DEFAULT_MODEL="${HERDR_OPENCODE_MODEL:-opencode-go/deepseek-v4.1-flash}"
+DEFAULT_VARIANT="${HERDR_OPENCODE_VARIANT:-high}"
+DEFAULT_DISPLAY="${HERDR_OPENCODE_DISPLAY:-DeepSeek V4.1 Flash 1214}"
+
+usage() {
+  cat <<EOF
+Uso: herdr-opencode-worker --pane <ID> --name <PAPEL> [opções]
+
+Sobe um worker OpenCode standalone num painel Herdr com modelo/variante fixos:
+exporta OPENCODE_CONFIG_CONTENT no shell do painel, inicia
+\`opencode --standalone\`, aguarda ficar idle, dispensa o modal "What's new"
+e confere a linha \`Build · <modelo> · <variante>\` na tela.
+
+Opções:
+  --pane <ID>        painel Herdr em prompt de shell (obrigatório)
+  --name <PAPEL>     nome único do agente no Herdr (obrigatório)
+  --model <model>    modelo provider/model (padrão: $DEFAULT_MODEL)
+  --variant <var>    variante (padrão: $DEFAULT_VARIANT)
+  --display <texto>  trecho esperado do nome exibido na TUI
+  --defaults         imprime "<modelo> <variante>" padrão e sai
+  --print-model      imprime só o modelo padrão e sai
+  --help, -h         mostra esta ajuda
+EOF
+}
+
+PANE=""
+NAME=""
+MODEL="$DEFAULT_MODEL"
+VARIANT="$DEFAULT_VARIANT"
+DISPLAY=""
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --pane) PANE="${2:?--pane requer valor}"; shift 2 ;;
+    --name) NAME="${2:?--name requer valor}"; shift 2 ;;
+    --model) MODEL="${2:?--model requer valor}"; shift 2 ;;
+    --variant) VARIANT="${2:?--variant requer valor}"; shift 2 ;;
+    --display) DISPLAY="${2:?--display requer valor}"; shift 2 ;;
+    --defaults) printf '%s %s\n' "$MODEL" "$VARIANT"; exit 0 ;;
+    --print-model) printf '%s\n' "$MODEL"; exit 0 ;;
+    --help|-h) usage; exit 0 ;;
+    *) echo "erro: opção desconhecida: $1" >&2; usage >&2; exit 2 ;;
+  esac
+done
+
+[ -n "$PANE" ] && [ -n "$NAME" ] || { echo "erro: --pane e --name são obrigatórios" >&2; usage >&2; exit 2; }
+command -v herdr >/dev/null 2>&1 || { echo "erro: herdr não encontrado no PATH" >&2; exit 1; }
+command -v jq >/dev/null 2>&1 || { echo "erro: jq não encontrado no PATH" >&2; exit 1; }
+
+BASE_MODEL="${MODEL%%#*}"
+FULL_MODEL="${BASE_MODEL}#${VARIANT}"
+
+if [ -z "$DISPLAY" ] && [ "$BASE_MODEL" = "$DEFAULT_MODEL" ]; then
+  DISPLAY="$DEFAULT_DISPLAY"
+fi
+
+CONFIG_JSON=$(jq -nc --arg m "$BASE_MODEL" --arg bm "$FULL_MODEL" '{model:$m, agent:{build:{model:$bm}}}')
+
+# 1) Fixa modelo/variante no shell do painel (o root não retém #variant; agent.build.model retém).
+if ! herdr pane run "$PANE" "export OPENCODE_CONFIG_CONTENT='$CONFIG_JSON'" >/dev/null; then
+  echo "erro: falha ao exportar OPENCODE_CONFIG_CONTENT no painel $PANE" >&2
+  exit 1
+fi
+sleep 0.5
+
+# 2) Sobe o servidor privado do OpenCode.
+if ! START_OUT=$(herdr agent start "$NAME" --kind opencode --pane "$PANE" -- --standalone 2>&1); then
+  echo "erro: falha ao iniciar $NAME em $PANE: $START_OUT" >&2
+  exit 1
+fi
+if printf '%s' "$START_OUT" | grep -q '"error"'; then
+  echo "erro: herdr agent start retornou erro: $START_OUT" >&2
+  exit 1
+fi
+
+verify_line() { # verify_line <linha> — variante e display batem com o alvo?
+  local line="$1"
+  printf '%s' "$line" | grep -Fq "· $VARIANT" || return 1
+  if [ -n "$DISPLAY" ]; then
+    printf '%s' "$line" | grep -Fq "$DISPLAY" || return 1
+  fi
+}
+
+# 3) Aguarda assentar e confere a linha de status na TUI (retry amplo: TUI pode levar ~25s).
+herdr agent wait "$NAME" --timeout 60000 >/dev/null 2>&1 || true
+
+STATUS_LINE=""
+LAST_VIS=""
+LINE=""
+for _ in $(seq 1 45); do
+  LAST_VIS=$(herdr agent read "$NAME" --source visible --lines 40 2>/dev/null || true)
+  LINE=$(printf '%s\n' "$LAST_VIS" | grep -F 'Build ·' | tail -1 || true)
+  if [ -z "$LINE" ] && printf '%s' "$LAST_VIS" | grep -q "What's new"; then
+    herdr agent send-keys "$NAME" enter >/dev/null 2>&1 || true
+    sleep 1
+    continue
+  fi
+  if [ -n "$LINE" ] && verify_line "$LINE"; then
+    STATUS_LINE="$LINE"
+    break
+  fi
+  sleep 1
+done
+
+# Releitura final: evita falso negativo quando a TUI desenha a linha no limite do loop.
+if [ -z "$STATUS_LINE" ]; then
+  LAST_VIS=$(herdr agent read "$NAME" --source visible --lines 40 2>/dev/null || true)
+  LINE=$(printf '%s\n' "$LAST_VIS" | grep -F 'Build ·' | tail -1 || true)
+  if [ -n "$LINE" ] && verify_line "$LINE"; then
+    STATUS_LINE="$LINE"
+  fi
+fi
+
+if [ -z "$STATUS_LINE" ]; then
+  echo "erro: modelo/variante não confirmado para $NAME em $PANE (esperado: ${DISPLAY:-<qualquer>} · $VARIANT)" >&2
+  if [ -n "$LINE" ]; then
+    echo "linha lida: $LINE" >&2
+  fi
+  if [ -n "$LAST_VIS" ]; then
+    echo "--- tela visível (últimas 20 linhas) ---" >&2
+    printf '%s\n' "$LAST_VIS" | tail -20 >&2
+  fi
+  AGENT_STATE=$(herdr agent get "$NAME" 2>/dev/null || true)
+  if [ -n "$AGENT_STATE" ]; then
+    echo "--- agent get ---" >&2
+    printf '%s\n' "$AGENT_STATE" >&2
+  fi
+  exit 1
+fi
+
+CLEAN="${STATUS_LINE#*Build · }"
+echo "ok: $NAME [$PANE] — Build · $CLEAN"

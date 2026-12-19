@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+# orquestrador-doctor — valida pré-requisitos (Passo 0) e imprime o diagnóstico compacto da aba atual (Passo 1).
+set -uo pipefail
+
+FAIL=0
+check() { # check <descrição> <comando...>
+  local desc="$1"; shift
+  if "$@" >/dev/null 2>&1; then
+    printf 'ok   %s\n' "$desc"
+  else
+    printf 'FALHA %s\n' "$desc"
+    FAIL=1
+  fi
+}
+
+[ "${HERDR_ENV:-}" = 1 ] && printf 'ok   HERDR_ENV=1\n' || { printf 'FALHA HERDR_ENV!=1 (fora do Herdr)\n'; exit 1; }
+check "herdr no PATH" command -v herdr
+if [ -f ~/.config/opencode/skills/herdr/SKILL.md ] || [ -f ~/.gemini/config/skills/herdr/SKILL.md ]; then
+  printf 'ok   skill herdr instalada\n'
+else
+  printf 'FALHA skill herdr ausente\n'; FAIL=1
+fi
+if command -v herdr-opencode-worker >/dev/null 2>&1; then
+  printf 'ok   helper herdr-opencode-worker\n'
+  read -r ALVO_MODEL ALVO_VARIANT < <(herdr-opencode-worker --defaults)
+  if opencode models 2>/dev/null | grep -qx "$ALVO_MODEL"; then
+    printf 'ok   modelo %s (%s) no catálogo\n' "$ALVO_MODEL" "$ALVO_VARIANT"
+  else
+    printf 'FALHA modelo %s fora do catálogo\n' "$ALVO_MODEL"; FAIL=1
+  fi
+else
+  printf 'FALHA helper herdr-opencode-worker ausente\n'; FAIL=1
+fi
+if command -v opencode >/dev/null 2>&1; then
+  printf 'ok   opencode disponível\n'
+  if opencode models 2>/dev/null | grep -qx "opencode-go/kimi-k3.1-pro"; then
+    printf 'ok   planejador opencode-go/kimi-k3.1-pro no catálogo\n'
+  else
+    printf 'FALHA planejador opencode-go/kimi-k3.1-pro fora do catálogo\n'; FAIL=1
+  fi
+else
+  printf 'FALHA opencode ausente\n'
+fi
+
+if [ "$FAIL" -ne 0 ]; then
+  exit 1
+fi
+
+short_cwd() { # ~24 chars com elipse à esquerda
+  local p="$1" base="${1/#$HOME/~}"
+  if [ "${#base}" -gt 18 ]; then base="…${base: -17}"; fi
+  printf '%s' "$base"
+}
+
+printf '\n%-7s %-18s %-16s %-10s %-20s\n' "pane" "cwd" "estado" "uso" "agente"
+herdr pane list --workspace "$HERDR_WORKSPACE_ID" \
+  | jq -r --arg t "$HERDR_TAB_ID" '.result.panes[] | select(.tab_id==$t) | [.pane_id, .cwd] | @tsv' \
+  | while IFS=$'\t' read -r pane cwd; do
+      state="shell livre"
+      if [ "$pane" = "$HERDR_PANE_ID" ]; then
+        state="coordenador"
+      else
+        fg=$(herdr pane process-info --pane "$pane" 2>/dev/null \
+          | jq -r '.result.process_info.foreground_processes[0].name // empty' 2>/dev/null || true)
+        case "$fg" in
+          ""|bash|zsh|fish|sh) ;;
+          *) state="ocupado:$fg" ;;
+        esac
+      fi
+      agent=$(herdr agent list 2>/dev/null \
+        | jq -r --arg p "$pane" '.result.agents[] | select(.pane_id==$p) | "\(.name // "-")/\(.agent)/\(.agent_status)"' 2>/dev/null | head -1)
+      [ -n "$agent" ] || agent="-"
+      agent_name="${agent%%/*}"
+      if [ "$state" = "coordenador" ]; then uso="coordenação"
+      elif [ "${agent_name%-plan}" != "$agent_name" ]; then uso="planejador"
+      elif printf '%s' "$agent" | grep -q '^[^/]*/opencode/'; then uso="executor"
+      elif [ "$state" = "shell livre" ]; then uso="livre"
+      else uso="ocupado"; fi
+      printf '%-7s %-18s %-16s %-10s %-20s\n' "$pane" "$(short_cwd "$cwd")" "$state" "$uso" "$agent"
+    done
+
+n=$(herdr agent list | jq -r --arg t "$HERDR_TAB_ID" --arg pf "$HERDR_PANE_ID" '.result.agents[] | select(.tab_id==$t and .agent=="opencode" and .pane_id != $pf and ((.name // "") | endswith("-plan") | not)) | .pane_id' 2>/dev/null | wc -l)
+p=$(herdr agent list | jq -r --arg t "$HERDR_TAB_ID" --arg pf "$HERDR_PANE_ID" '.result.agents[] | select(.tab_id==$t and .agent=="opencode" and .pane_id != $pf and ((.name // "") | endswith("-plan"))) | .pane_id' 2>/dev/null | wc -l)
+if [ "$p" -gt 0 ]; then plan="ok"; else plan="ausente"; fi
+printf '\nopencode: disponível | grade 2x2: %s/4 | planejador: %s\n' "$n" "$plan"

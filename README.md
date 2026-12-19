@@ -11,6 +11,9 @@ esperado pelo loader do OpenCode (`**/SKILL.md`):
 opencode-skills/
 ├── README.md
 ├── OPENCODE_SETUP.md          # guia de instalação do zero do OpenCode
+├── bin/
+│   ├── herdr-opencode-worker  # sobe worker opencode com modelo/variante fixos
+│   └── orquestrador-doctor    # Passos 0 e 1 da skill orquestrador
 ├── plugin/
 │   └── see-image.js           # vision bridge para modelos sem visão
 └── skills/
@@ -45,7 +48,8 @@ opencode-skills/
     │   ├── SKILL.md
     │   └── scripts/
     ├── orquestrador/
-    │   └── SKILL.md
+    │   ├── SKILL.md
+    │   └── DELEGACAO.md
     ├── recontar-historia-infantil/
     │   ├── SKILL.md
     │   └── references/regras-literatura-infantil.md
@@ -71,7 +75,7 @@ opencode-skills/
 | `flow-mattpocock` | Conduz demandas pelo pipeline Matt Pocock (classifica, roteia, preserva gates e invariantes). |
 | `gsheets-edit` | Edita Google Sheets via API `USER_ENTERED` — fórmulas, decimais com vírgula, abas, design com filtros, gráficos e estatísticas. |
 | `list-past-sessions` | Lista sessões anteriores do OpenCode em tabela Markdown (ID, nome, datas) — com `scope=current`/`all`. |
-| `orquestrador` | Prepara grade 2x2 (`40%`/`60%`) no Herdr com 4 executores `opencode` no modelo/variante padrão do helper `herdr-opencode-worker`, concilia painéis e avalia `/new`; não executa nem pergunta tarefa. |
+| `orquestrador` | Prepara grade 2x2 (`40%`/`60%`) no Herdr com 4 executores `opencode` no modelo/variante padrão do helper `herdr-opencode-worker`, mais o painel do planejador (`opencode-go/kimi-k3.1-pro`, `high`) abaixo do coordenador; concilia painéis e avalia `/new`; não executa nem pergunta tarefa. Delegação (planejar, fan-out/fan-in, verificação) em `DELEGACAO.md`. |
 | `recontar-historia-infantil` | Reconta transcrições literais de histórias inventadas por crianças em histórias infantis com começo, meio e fim, preservando a voz original. |
 | `slices` | Fatia uma spec `devspec` em tickets tracer-bullet verticais com blocking edges, prontos para `implement` com TDD nas seams — v0.3 com guardrails S00 (fronteira do Monolito Modular, trava anti-hardcode de tokens, contrato API executável, subida local + seed), 4 níveis de verificação e `vibetest ux-audit` no fecho da UI. |
 | `sync-provider-models` | Verifica e sincroniza modelos de providers do opencode consultando a API remota `/models` e diff contra o cache local. |
@@ -92,6 +96,14 @@ opencode debug skill
 ```
 
 Reinicie o OpenCode após instalar ou alterar skills.
+
+Os scripts de apoio ficam em `bin/` e vão para `~/.local/bin`:
+
+```bash
+cp -p bin/* ~/.local/bin/
+```
+
+Symlink (`ln -sfn "$PWD/bin/<script>" ~/.local/bin/<script>`) evita drift entre repo e instalado.
 
 ## Adicionando uma nova skill
 
