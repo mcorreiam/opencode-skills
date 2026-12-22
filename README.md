@@ -52,7 +52,14 @@ opencode-skills/
     │   └── scripts/
     ├── orquestrador/
     │   ├── SKILL.md
-    │   └── DELEGACAO.md
+    │   ├── DELEGACAO.md
+    │   └── agents/              # perfis V2: orquestrador, planejador, pesquisador, exec-1..3
+    │       ├── orquestrador.md
+    │       ├── planejador.md
+    │       ├── pesquisador.md
+    │       ├── exec-1.md
+    │       ├── exec-2.md
+    │       └── exec-3.md
     ├── recontar-historia-infantil/
     │   ├── SKILL.md
     │   └── references/regras-literatura-infantil.md
@@ -78,7 +85,7 @@ opencode-skills/
 | `flow-mattpocock` | Conduz demandas pelo pipeline Matt Pocock (classifica, roteia, preserva gates e invariantes). |
 | `gsheets-edit` | Edita Google Sheets via API `USER_ENTERED` — fórmulas, decimais com vírgula, abas, design com filtros, gráficos e estatísticas. |
 | `list-past-sessions` | Lista sessões anteriores do OpenCode em tabela Markdown (ID, nome, datas) — com `scope=current`/`all`. |
-| `orquestrador` | Prepara grade 2x2 (`40%`/`60%`) no Herdr com 4 executores `opencode` no modelo/variante padrão do helper `herdr-opencode-worker`, mais o painel do planejador (`opencode-go/kimi-k3.1-pro`, `high`) abaixo do coordenador; concilia painéis e avalia `/new`; não executa nem pergunta tarefa. Delegação (planejar, fan-out/fan-in, verificação) em `DELEGACAO.md`. |
+| `orquestrador` | Prepara no Herdr 6 papéis fixos: coordenador (sessão atual, perfil `orquestrador`), planejador (`opencode-go/kimi-k3.1-pro#high`), pesquisador isolado (`opencode-go/mimo-v2.6-pro#medium` | `opencode-go/minimax-m4#high`, em `~/agentes/pesquisador`) e 3 executores especializados (`deepseek-v4.1-flash#low`, `glm-5.3-flash#low`, `qwen3.8-flash#low`) com perfis OpenCode V2 e permissões próprias. Grade 40/60: coordenador+planejador à esquerda, 2x2 à direita (3 executores + pesquisador). Encerra na prontidão; handoff de 5 campos, envelope fechado, escada de escalonamento, troca de modelo no mesmo painel e cota em `DELEGACAO.md`. |
 | `recontar-historia-infantil` | Reconta transcrições literais de histórias inventadas por crianças em histórias infantis com começo, meio e fim, preservando a voz original. |
 | `slices` | Fatia uma spec `devspec` em tickets tracer-bullet verticais com blocking edges, prontos para `implement` com TDD nas seams — v0.3 com guardrails S00 (fronteira do Monolito Modular, trava anti-hardcode de tokens, contrato API executável, subida local + seed), 4 níveis de verificação e `vibetest ux-audit` no fecho da UI. |
 | `sync-provider-models` | Verifica e sincroniza modelos de providers do opencode consultando a API remota `/models` e diff contra o cache local. |
@@ -112,7 +119,7 @@ Symlink (`ln -sfn "$PWD/bin/<script>" ~/.local/bin/<script>`) evita drift entre 
 
 `variants/` guarda versões de uma skill adaptadas a outro harness. Fica fora de `skills/` de propósito: o loader do OpenCode não deve registrar duas skills com o mesmo `name`.
 
-- `variants/orquestrador-gemini/` — versão anterior da skill `orquestrador`, adaptada ao Gemini (`invoke_subagent`, `ask_question`, caminho do gemini para a skill `herdr`, agentes subidos com `herdr agent start`, sem helper). Instalada em `~/.gemini/config/skills/orquestrador` por symlink. **Atenção:** o modelo alvo declarado (`opencode-go/muse-spark-1.3-contributor`, `xhigh`) não existe mais no catálogo — a variante precisa de atualização antes de ser usada.
+- `variants/orquestrador-gemini/` — variante da skill `orquestrador` adaptada ao Gemini (`invoke_subagent`, `ask_question`, caminho do gemini para a skill `herdr`), espelhando os 6 papéis fixos, a grade 40/60, os nomes `<tN>-*`, o mapa de modelos validado e os protocolos de delegação; usa `herdr agent start`/`herdr pane run` no lugar do helper (usa o helper se disponível). Instalada em `~/.gemini/config/skills/orquestrador` por symlink. O alvo antigo `muse-spark-1.3-contributor` foi substituído pelo mapa `opencode-go` validado; o runtime Gemini não foi validado ao vivo nesta máquina.
 
 ## Adicionando uma nova skill
 

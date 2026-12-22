@@ -1,53 +1,144 @@
 #!/usr/bin/env bash
-# herdr-opencode-worker — sobe um worker OpenCode standalone no Herdr com modelo/variante fixos.
+# herdr-opencode-worker — sobe um worker OpenCode standalone no Herdr com papel, modelo e variante fixos.
 set -euo pipefail
 
 DEFAULT_MODEL="${HERDR_OPENCODE_MODEL:-opencode-go/deepseek-v4.1-flash}"
 DEFAULT_VARIANT="${HERDR_OPENCODE_VARIANT:-high}"
 DEFAULT_DISPLAY="${HERDR_OPENCODE_DISPLAY:-DeepSeek V4.1 Flash 1214}"
+BASE_XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
+SANDBOX_HOME="${PESQUISADOR_HOME:-$HOME/agentes/pesquisador}"
+SANDBOX_CONFIG_HOME="$SANDBOX_HOME/.config"
 
 usage() {
   cat <<EOF
 Uso: herdr-opencode-worker --pane <ID> --name <PAPEL> [opções]
 
-Sobe um worker OpenCode standalone num painel Herdr com modelo/variante fixos:
-exporta OPENCODE_CONFIG_CONTENT no shell do painel, inicia
-\`opencode --standalone\`, aguarda ficar idle, dispensa o modal "What's new"
-e confere a linha \`Build · <modelo> · <variante>\` na tela.
-A conferência relê a tela por até ~45s e faz uma releitura final, para não
-falhar quando a TUI desenha a linha no limite do ciclo.
+Sobe um worker OpenCode standalone num painel Herdr com papel, modelo e variante fixos:
+exporta ambiente/config no shell do painel, inicia \`opencode --standalone\`,
+aguarda ficar idle, dispensa o modal "What's new" e confere a linha
+\`Build · <modelo> · <variante>\` na tela.
 
 Opções:
   --pane <ID>        painel Herdr em prompt de shell (obrigatório)
   --name <PAPEL>     nome único do agente no Herdr (obrigatório)
-  --model <model>    modelo provider/model (padrão: $DEFAULT_MODEL)
-  --variant <var>    variante (padrão: $DEFAULT_VARIANT)
+  --role <papel>     plan | pesq | exec-1 | exec-2 | exec-3
+                     (define modelo, variante, display e agente nomeado)
+  --alt              usa o modelo secundário do papel (pesq/exec-1/exec-2/exec-3)
+  --isolate          roda na config isolada do pesquisador (implícito em --role pesq)
+  --cwd <dir>        entra no diretório antes de subir o agente (pesq: sandbox por padrão)
+  --model <model>    sobrescreve o modelo provider/model
+  --variant <var>    sobrescreve a variante
   --display <texto>  trecho esperado do nome exibido na TUI
-  --defaults         imprime "<modelo> <variante>" padrão e sai
-  --print-model      imprime só o modelo padrão e sai
+  --defaults         imprime "<modelo> <variante>" do papel (ou padrão) e sai
+  --print-model      imprime só o modelo do papel (ou padrão) e sai
   --help, -h         mostra esta ajuda
+
+Papéis (principal | secundário):
+  plan    opencode-go/kimi-k3.1-pro#high | —                     | agente planejador
+  pesq    opencode-go/mimo-v2.6-pro#medium | opencode-go/minimax-m4#high | agente pesquisador (isolado)
+  exec-1  opencode-go/deepseek-v4.1-flash#low | opencode-go/mimo-v2.6-flash#low | agente exec-1
+  exec-2  opencode-go/glm-5.3-flash#low | opencode-go/mimo-v2.6-pro#medium | agente exec-2
+  exec-3  opencode-go/qwen3.8-flash#low | opencode-go/mimo-v2.6-flash#low | agente exec-3
 EOF
 }
 
 PANE=""
 NAME=""
-MODEL="$DEFAULT_MODEL"
-VARIANT="$DEFAULT_VARIANT"
-DISPLAY=""
+ROLE=""
+ALT=0
+ISOLATE=0
+EXPLICIT_MODEL=""
+EXPLICIT_VARIANT=""
+EXPLICIT_DISPLAY=""
+WORKDIR=""
+SHOW_DEFAULTS=0
+SHOW_MODEL=0
 
 while [ $# -gt 0 ]; do
   case "$1" in
     --pane) PANE="${2:?--pane requer valor}"; shift 2 ;;
     --name) NAME="${2:?--name requer valor}"; shift 2 ;;
-    --model) MODEL="${2:?--model requer valor}"; shift 2 ;;
-    --variant) VARIANT="${2:?--variant requer valor}"; shift 2 ;;
-    --display) DISPLAY="${2:?--display requer valor}"; shift 2 ;;
-    --defaults) printf '%s %s\n' "$MODEL" "$VARIANT"; exit 0 ;;
-    --print-model) printf '%s\n' "$MODEL"; exit 0 ;;
+    --role) ROLE="${2:?--role requer valor}"; shift 2 ;;
+    --alt) ALT=1; shift ;;
+    --isolate) ISOLATE=1; shift ;;
+    --model) EXPLICIT_MODEL="${2:?--model requer valor}"; shift 2 ;;
+    --variant) EXPLICIT_VARIANT="${2:?--variant requer valor}"; shift 2 ;;
+    --display) EXPLICIT_DISPLAY="${2:?--display requer valor}"; shift 2 ;;
+    --cwd) WORKDIR="${2:?--cwd requer valor}"; shift 2 ;;
+    --defaults) SHOW_DEFAULTS=1; shift ;;
+    --print-model) SHOW_MODEL=1; shift ;;
     --help|-h) usage; exit 0 ;;
     *) echo "erro: opção desconhecida: $1" >&2; usage >&2; exit 2 ;;
   esac
 done
+
+role_spec() { # role_spec <papel> <alt 0|1> — define R_MODEL R_VARIANT R_DISPLAY R_AGENT R_LABEL
+  local role="$1" alt="$2"
+  case "$role:$alt" in
+    plan:0)
+      R_MODEL="opencode-go/kimi-k3.1-pro"; R_VARIANT="high"; R_DISPLAY="Kimi"; R_AGENT="planejador"; R_LABEL="Planejador" ;;
+    plan:1)
+      echo "erro: papel plan não tem modelo secundário" >&2; exit 2 ;;
+    pesq:0)
+      R_MODEL="opencode-go/mimo-v2.6-pro"; R_VARIANT="medium"; R_DISPLAY="MiMo"; R_AGENT="pesquisador"; R_LABEL="Pesquisador" ;;
+    pesq:1)
+      R_MODEL="opencode-go/minimax-m4"; R_VARIANT="high"; R_DISPLAY="MiniMax"; R_AGENT="pesquisador"; R_LABEL="Pesquisador" ;;
+    exec-1:0)
+      R_MODEL="opencode-go/deepseek-v4.1-flash"; R_VARIANT="low"; R_DISPLAY="DeepSeek"; R_AGENT="exec-1"; R_LABEL="Exec-1" ;;
+    exec-1:1)
+      R_MODEL="opencode-go/mimo-v2.6-flash"; R_VARIANT="low"; R_DISPLAY="MiMo"; R_AGENT="exec-1"; R_LABEL="Exec-1" ;;
+    exec-2:0)
+      R_MODEL="opencode-go/glm-5.3-flash"; R_VARIANT="low"; R_DISPLAY="GLM"; R_AGENT="exec-2"; R_LABEL="Exec-2" ;;
+    exec-2:1)
+      R_MODEL="opencode-go/mimo-v2.6-pro"; R_VARIANT="medium"; R_DISPLAY="MiMo"; R_AGENT="exec-2"; R_LABEL="Exec-2" ;;
+    exec-3:0)
+      R_MODEL="opencode-go/qwen3.8-flash"; R_VARIANT="low"; R_DISPLAY="Qwen"; R_AGENT="exec-3"; R_LABEL="Exec-3" ;;
+    exec-3:1)
+      R_MODEL="opencode-go/mimo-v2.6-flash"; R_VARIANT="low"; R_DISPLAY="MiMo"; R_AGENT="exec-3"; R_LABEL="Exec-3" ;;
+    *)
+      echo "erro: papel inválido: $role (use plan, pesq, exec-1, exec-2 ou exec-3)" >&2; exit 2 ;;
+  esac
+}
+
+if [ "$ISOLATE" = 1 ] && [ -z "$ROLE" ]; then
+  ROLE="pesq"
+fi
+if [ "$ALT" = 1 ] && [ -z "$ROLE" ]; then
+  echo "erro: --alt exige --role" >&2; exit 2
+fi
+if [ -n "$ROLE" ]; then
+  role_spec "$ROLE" "$ALT"
+  MODEL="${EXPLICIT_MODEL:-$R_MODEL}"
+  VARIANT="${EXPLICIT_VARIANT:-$R_VARIANT}"
+  DISPLAY="${EXPLICIT_DISPLAY:-$R_DISPLAY}"
+  AGENT="$R_AGENT"
+  LABEL="$R_LABEL"
+  if [ "$ROLE" = "pesq" ]; then ISOLATE=1; fi
+  if [ "$ISOLATE" = 1 ] && [ "$ROLE" != "pesq" ]; then
+    echo "erro: --isolate só é suportado com --role pesq" >&2; exit 2
+  fi
+else
+  MODEL="${EXPLICIT_MODEL:-$DEFAULT_MODEL}"
+  VARIANT="${EXPLICIT_VARIANT:-$DEFAULT_VARIANT}"
+  DISPLAY="${EXPLICIT_DISPLAY:-}"
+  AGENT="build"
+  LABEL="Build"
+  if [ "$ISOLATE" = 1 ]; then
+    echo "erro: --isolate exige --role pesq" >&2; exit 2
+  fi
+  if [ -z "$DISPLAY" ] && [ "${MODEL%%#*}" = "${DEFAULT_MODEL%%#*}" ] && [ "$VARIANT" = "$DEFAULT_VARIANT" ]; then
+    DISPLAY="$DEFAULT_DISPLAY"
+  fi
+fi
+
+if [ "$SHOW_DEFAULTS" = 1 ]; then
+  printf '%s %s\n' "${MODEL%%#*}" "$VARIANT"
+  exit 0
+fi
+if [ "$SHOW_MODEL" = 1 ]; then
+  printf '%s\n' "${MODEL%%#*}"
+  exit 0
+fi
 
 [ -n "$PANE" ] && [ -n "$NAME" ] || { echo "erro: --pane e --name são obrigatórios" >&2; usage >&2; exit 2; }
 command -v herdr >/dev/null 2>&1 || { echo "erro: herdr não encontrado no PATH" >&2; exit 1; }
@@ -56,15 +147,48 @@ command -v jq >/dev/null 2>&1 || { echo "erro: jq não encontrado no PATH" >&2; 
 BASE_MODEL="${MODEL%%#*}"
 FULL_MODEL="${BASE_MODEL}#${VARIANT}"
 
-if [ -z "$DISPLAY" ] && [ "$BASE_MODEL" = "$DEFAULT_MODEL" ]; then
-  DISPLAY="$DEFAULT_DISPLAY"
+sq() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"; }
+
+if [ "$ISOLATE" = 1 ]; then
+  if [ ! -f "$SANDBOX_CONFIG_HOME/opencode/agents/pesquisador.md" ] || [ ! -f "$SANDBOX_CONFIG_HOME/opencode/opencode.jsonc" ]; then
+    echo "erro: sandbox do pesquisador incompleta em $SANDBOX_HOME (config/agente ausentes)" >&2
+    exit 1
+  fi
+else
+  if [ ! -f "$BASE_XDG_CONFIG_HOME/opencode/agents/$AGENT.md" ]; then
+    echo "erro: perfil de agente ausente: $BASE_XDG_CONFIG_HOME/opencode/agents/$AGENT.md" >&2
+    exit 1
+  fi
 fi
 
-CONFIG_JSON=$(jq -nc --arg m "$BASE_MODEL" --arg bm "$FULL_MODEL" '{model:$m, agent:{build:{model:$bm}}}')
+if [ "$ISOLATE" = 1 ]; then
+  if [ -n "$WORKDIR" ] && [ "$WORKDIR" != "$SANDBOX_HOME" ]; then
+    echo "erro: pesquisador só pode rodar na sandbox $SANDBOX_HOME (recebido --cwd $WORKDIR)" >&2
+    exit 2
+  fi
+  WORKDIR="$SANDBOX_HOME"
+fi
+if [ -n "$WORKDIR" ] && [ ! -d "$WORKDIR" ]; then
+  echo "erro: diretório de trabalho não existe: $WORKDIR" >&2
+  exit 1
+fi
 
-# 1) Fixa modelo/variante no shell do painel (o root não retém #variant; agent.build.model retém).
-if ! herdr pane run "$PANE" "export OPENCODE_CONFIG_CONTENT='$CONFIG_JSON'" >/dev/null; then
-  echo "erro: falha ao exportar OPENCODE_CONFIG_CONTENT no painel $PANE" >&2
+CONFIG_JSON=$(jq -nc --arg m "$BASE_MODEL" --arg bm "$FULL_MODEL" --arg ag "$AGENT" \
+  '{model:$m, default_agent:$ag, agents:{($ag):{model:$bm}}}')
+
+# 1) Fixa ambiente/modelo/variante e agente no shell do painel.
+#    (O root model não retém #variant; o variante é confirmado/ciclado na TUI depois.)
+CD_CMD=""
+if [ -n "$WORKDIR" ]; then
+  CD_CMD="cd $(sq "$WORKDIR") && "
+fi
+if [ "$ISOLATE" = 1 ]; then
+  ENV_CMD="${CD_CMD}export XDG_CONFIG_HOME=$(sq "$SANDBOX_CONFIG_HOME") OPENCODE_DISABLE_PROJECT_CONFIG=1 OPENCODE_DISABLE_CLAUDE_CODE_PROMPT=1 OPENCODE_CONFIG_CONTENT=$(sq "$CONFIG_JSON")"
+else
+  ENV_CMD="${CD_CMD}unset OPENCODE_DISABLE_PROJECT_CONFIG OPENCODE_DISABLE_CLAUDE_CODE_PROMPT; export XDG_CONFIG_HOME=$(sq "$BASE_XDG_CONFIG_HOME") OPENCODE_CONFIG_CONTENT=$(sq "$CONFIG_JSON")"
+fi
+if ! herdr pane run "$PANE" "$ENV_CMD" >/dev/null; then
+  echo "erro: falha ao exportar ambiente no painel $PANE" >&2
   exit 1
 fi
 sleep 0.5
@@ -79,31 +203,55 @@ if printf '%s' "$START_OUT" | grep -q '"error"'; then
   exit 1
 fi
 
-verify_line() { # verify_line <linha> — variante e display batem com o alvo?
+status_candidate() { # status_candidate <tela> — última linha de status que combina display
+  local vis="$1" out=""
+  if [ -n "$DISPLAY" ]; then
+    out=$(printf '%s\n' "$vis" | grep -F "· $VARIANT" | grep -F "$DISPLAY" | tail -1 || true)
+    if [ -z "$out" ]; then
+      out=$(printf '%s\n' "$vis" | grep -F "$LABEL ·" | grep -F "$DISPLAY" | tail -1 || true)
+    fi
+  else
+    out=$(printf '%s\n' "$vis" | grep -F "$LABEL ·" | tail -1 || true)
+  fi
+  printf '%s' "$out"
+}
+
+verify_line() { # verify_line <linha> — agente, modelo exibido e variante batem com o alvo
   local line="$1"
   printf '%s' "$line" | grep -Fq "· $VARIANT" || return 1
   if [ -n "$DISPLAY" ]; then
     printf '%s' "$line" | grep -Fq "$DISPLAY" || return 1
   fi
+  printf '%s' "$line" | grep -Fq "$LABEL ·" || return 1
 }
 
-# 3) Aguarda assentar e confere a linha de status na TUI (retry amplo: TUI pode levar ~25s).
+# 3) Aguarda a TUI assentar e confere a linha de status (retry amplo: TUI pode levar ~25s).
 herdr agent wait "$NAME" --timeout 60000 >/dev/null 2>&1 || true
 
 STATUS_LINE=""
 LAST_VIS=""
 LINE=""
-for _ in $(seq 1 45); do
+CYCLES=0
+for _ in $(seq 1 60); do
   LAST_VIS=$(herdr agent read "$NAME" --source visible --lines 40 2>/dev/null || true)
-  LINE=$(printf '%s\n' "$LAST_VIS" | grep -F 'Build ·' | tail -1 || true)
-  if [ -z "$LINE" ] && printf '%s' "$LAST_VIS" | grep -q "What's new"; then
+  if printf '%s' "$LAST_VIS" | grep -q "What's new"; then
     herdr agent send-keys "$NAME" enter >/dev/null 2>&1 || true
     sleep 1
     continue
   fi
+  LINE=$(status_candidate "$LAST_VIS")
   if [ -n "$LINE" ] && verify_line "$LINE"; then
     STATUS_LINE="$LINE"
     break
+  fi
+  # A TUI inicia no variante padrão do modelo; ctrl+t cicla os variantes disponíveis.
+  if [ -n "$LINE" ] && printf '%s' "$LINE" | grep -Fq "$LABEL ·" && printf '%s' "$LINE" | grep -Fq "$DISPLAY"; then
+    if [ "$CYCLES" -lt 12 ]; then
+      herdr agent send-keys "$NAME" ctrl+t >/dev/null 2>&1 || true
+      CYCLES=$((CYCLES + 1))
+      sleep 0.8
+      continue
+    fi
   fi
   sleep 1
 done
@@ -111,14 +259,14 @@ done
 # Releitura final: evita falso negativo quando a TUI desenha a linha no limite do loop.
 if [ -z "$STATUS_LINE" ]; then
   LAST_VIS=$(herdr agent read "$NAME" --source visible --lines 40 2>/dev/null || true)
-  LINE=$(printf '%s\n' "$LAST_VIS" | grep -F 'Build ·' | tail -1 || true)
+  LINE=$(status_candidate "$LAST_VIS")
   if [ -n "$LINE" ] && verify_line "$LINE"; then
     STATUS_LINE="$LINE"
   fi
 fi
 
 if [ -z "$STATUS_LINE" ]; then
-  echo "erro: modelo/variante não confirmado para $NAME em $PANE (esperado: ${DISPLAY:-<qualquer>} · $VARIANT)" >&2
+  echo "erro: agente/modelo/variante não confirmado para $NAME em $PANE (esperado: $LABEL · ${DISPLAY:-<qualquer>} · $VARIANT; ciclos=$CYCLES)" >&2
   if [ -n "$LINE" ]; then
     echo "linha lida: $LINE" >&2
   fi
@@ -134,5 +282,5 @@ if [ -z "$STATUS_LINE" ]; then
   exit 1
 fi
 
-CLEAN="${STATUS_LINE#*Build · }"
-echo "ok: $NAME [$PANE] — Build · $CLEAN"
+CLEAN="${STATUS_LINE#*· }"
+echo "ok: $NAME [$PANE] — $LABEL · $CLEAN"

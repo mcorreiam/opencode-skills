@@ -1,41 +1,53 @@
 ---
 name: orquestrador
-description: Prepara grade 2x2 com 4 executores opencode (muse-spark-1.3-contributor xhigh) no Herdr. Só prepara o ambiente, não executa tarefa nem pergunta próxima tarefa.
+description: Prepara no Herdr 6 painéis fixos (coordenador atual, planejador, pesquisador isolado e 3 executores) usando modelos OpenCode Go validados; adaptação Gemini com invoke_subagent e ask_question.
 disable-model-invocation: true
 ---
 
-# Orquestrador Principal (Herdr)
+# Orquestrador Principal (Herdr) — variante Gemini
 
-Você opera no **painel coordenador** (`$HERDR_PANE_ID`) em **escopo local** (`$HERDR_WORKSPACE_ID` / `$HERDR_TAB_ID`). Use `invoke_subagent` apenas quando painéis Herdr estiverem indisponíveis ou quando pedido.
+Você opera no **painel coordenador** (`$HERDR_PANE_ID`) em **escopo local** (`$HERDR_WORKSPACE_ID` / `$HERDR_TAB_ID`). Use `invoke_subagent` apenas quando painéis Herdr estiverem indisponíveis ou quando pedido. Para divergência/confirmação com o usuário, use `ask_question` quando disponível.
 
 ## Objetivo e limite da skill
 
-- **Objetivo:** deixar a **grade 2x2** pronta para o orquestrador delegar quando for possível. Nada além disso.
-- **Limite:** ao concluir o Passo 2, encerre com o resumo do estado. NÃO pergunte qual é a próxima tarefa, NÃO sugira tarefa, NÃO inicie fan-out.
-- **Por quê (técnica):** escrever o brief obriga o orquestrador a pensar melhor sobre a tarefa; receber o brief obriga o executor a pensar de novo em como executar. Esse diálogo entre agentes cria 2 verificações — o que precisa ser feito e o que foi feito — e é isso que melhora a programação multi-agentes. Mais desafiador por desenho.
+- **Objetivo:** deixar a grade de **6 papéis fixos** pronta para delegar. Nada além disso.
+- **Limite:** ao concluir o Passo 2, encerre com a tabela do estado. NÃO pergunte a próxima tarefa, NÃO sugira tarefa, NÃO inicie fan-out.
+- **Prontidão é o fim:** planejamento, delegação, protocolos e manutenção estão na referência canônica [`../../skills/orquestrador/DELEGACAO.md`](../../skills/orquestrador/DELEGACAO.md) (leia antes de delegar em outra conversa).
 
-Valide os pré-requisitos antes de operar (Passo 0). Fora do Herdr, informe e pare.
+## Papéis fixos e modelos
 
-## Passo 0 — Pré-requisitos (verificação da skill `herdr`)
+| Papel | Nome Herdr | Perfil OpenCode | Principal | Secundário | cwd |
+|---|---|---|---|---|---|
+| Coordenador | `$HERDR_PANE_ID` (sessão atual) | `orquestrador` | recomendação `opencode-go/muse-ember-1.1` | `opencode-go/mimo-v2.6-flash#low` | repo |
+| Planejador | `<tN>-plan` | `planejador` | `opencode-go/kimi-k3.1-pro#high` | — | repo |
+| Pesquisador | `<tN>-pesq` | `pesquisador` (isolado) | `opencode-go/mimo-v2.6-pro#medium` | `opencode-go/minimax-m4#high` | `~/agentes/pesquisador` |
+| Executor 1 | `<tN>-exec-1` | `exec-1` | `opencode-go/deepseek-v4.1-flash#low` | `opencode-go/mimo-v2.6-flash#low` | repo |
+| Executor 2 | `<tN>-exec-2` | `exec-2` | `opencode-go/glm-5.3-flash#low` (`#high` só bug difícil) | `opencode-go/mimo-v2.6-pro#medium` (segurança) | repo |
+| Executor 3 | `<tN>-exec-3` | `exec-3` | `opencode-go/qwen3.8-flash#low` (`#medium` layout complexo) | `opencode-go/mimo-v2.6-flash#low` (mídia) | repo |
 
-Não prossiga sem os 3 itens abaixo. Não instale nada sozinho; se faltar algo, informe e pare.
+- O **coordenador** é a sessão atual: não crie 7º painel nem tente fixar o modelo dela por esta skill.
+- **Pesquisador** roda em `~/agentes/pesquisador` com config isolada (`XDG_CONFIG_HOME=~/agentes/pesquisador/.config`, `OPENCODE_DISABLE_PROJECT_CONFIG=1`, `OPENCODE_DISABLE_CLAUDE_CODE_PROMPT=1`, `opencode --standalone`, `instructions: []`), sem acesso ao repo.
+- **Proibido:** modelos MiMo descontinuados, variantes de cota reduzida (`-fast`), `max`/`minimal`/`xhigh` em MiMo-V2.6; GLM sem `medium`; Qwen sem `high`.
 
-1. **Dentro do Herdr:** `test "${HERDR_ENV:-}" = 1`.
-2. **Binário `herdr` no `PATH`:** `command -v herdr`.
-   - Se ausente: pare e informe que é preciso instalar o Herdr CLI e abrir esta sessão dentro do Herdr.
-3. **Skill `herdr` instalada:**
-   - `/home/marco/.gemini/config/skills/herdr/SKILL.md`.
-   - Se não existir: pare e informe que é preciso instalar/restaurar a skill `herdr` antes do orquestrador.
-   - Se existir: consulte-a para topologia e fechamento, ciclo de vida e recuperação (detalhes abaixo).
+**Divergência:** estado observado fora do alvo (agente/modelo/variante errado, `agent_not_ready`, tela inesperada, `ocupado:<bin>` a fechar, painel `opencode` com trabalho em andamento a converter) → leia `herdr agent get <papel>` e `herdr agent read <papel> --source visible --lines 40`, relate e consulte com `ask_question` antes de agir. O estado observado na tela manda sobre exit code de comando.
 
-Consulte [herdr/SKILL.md](/home/marco/.gemini/config/skills/herdr/SKILL.md) para:
-- topologia e fechamento (`pane split`, `pane resize`, `pane close`, `worktree`);
-- ciclo de vida e leitura (`agent start`, `agent prompt`, `agent wait`, `agent read`, `agent send-keys`);
-- recuperação (`agent_not_ready`, `agent_prompt_stalled`, `agent_blocked`).
+A skill `herdr` é a fonte da verdade para sintaxe dos comandos `herdr`.
+
+## Passo 0 — Pré-requisitos
+
+Não instale nada sozinho; se faltar, informe e pare.
+
+1. Dentro do Herdr: `test "${HERDR_ENV:-}" = 1`; `herdr` no `PATH`.
+2. Skill `herdr` instalada (por exemplo `~/.gemini/config/skills/herdr/SKILL.md`).
+3. `opencode` no `PATH` e os modelos do mapa presentes no catálogo: `opencode models` deve conter `opencode-go/kimi-k3.1-pro`, `opencode-go/mimo-v2.6-pro`, `opencode-go/minimax-m4`, `opencode-go/deepseek-v4.1-flash`, `opencode-go/glm-5.3-flash`, `opencode-go/qwen3.8-flash` e `opencode-go/mimo-v2.6-flash`.
+4. Perfis globais em `~/.config/opencode/agents/` (`orquestrador`, `planejador`, `exec-1`, `exec-2`, `exec-3`), config isolada + agente `pesquisador` em `~/agentes/pesquisador/.config/opencode/`, e override de `capabilities.reasoning.effort = ["low","medium","high"]` para `mimo-v2.6-pro`/`mimo-v2.6-flash` na config global e na isolada.
+5. Se o helper `herdr-opencode-worker` estiver disponível no PATH, prefira-o para subir os painéis (ele resolve papel/modelo/variante, isola o pesquisador e cicla variante na TUI). Esta variante documenta o caminho sem helper.
+
+**Critério de conclusão:** pré-requisitos confirmados, ou o que faltou relatado e a skill encerrada.
 
 ## Passo 1 — Diagnóstico (somente leitura)
 
-Inspecione a aba atual e o `opencode` no `PATH`:
+Inspecione a aba atual:
 
 ```bash
 herdr pane list --workspace "$HERDR_WORKSPACE_ID"
@@ -44,70 +56,55 @@ herdr agent list
 command -v opencode
 ```
 
-Para cada painel de `$HERDR_TAB_ID`, leia `herdr pane process-info --pane <id>` e classifique em 1 token: `coordenador` | `shell livre` | `ocupado:<bin>`.
+Para cada painel de `$HERDR_TAB_ID`, leia `herdr pane process-info --pane <id>` e o `herdr agent list` e classifique em 1 token: `coordenador` | `planejador` (`*-plan`) | `pesquisador` (`*-pesq`) | `executor` (`*-exec-*` ou outro `opencode`) | `shell livre` | `ocupado:<bin>`.
 
 Exiba tabela compacta (`<=80` cols):
 
 ```
-| pane | tab | cwd (~24 chars, …) | estado | uso |
-opencode: <disponível|ausente> | grade 2x2: <N>/4
+| pane | cwd (~24 chars, …) | estado | uso |
+opencode: <disponível|ausente> | executores: <N>/3 | planejador: <ok|ausente> | pesquisador: <ok|ausente> | sandbox: <ok|ausente>
 ```
 
-Se `opencode` estiver ausente, encerre aqui.
+**Critério de conclusão:** tabela com todos os painéis de `$HERDR_TAB_ID`, disponibilidade do `opencode`, lacunas de executores (3), planejador, pesquisador e sandbox.
 
-**Critério de conclusão:** tabela em `<=80` cols com todos os painéis de `$HERDR_TAB_ID`, disponibilidade de `opencode` e lacunas para a **grade 2x2**.
+## Passo 2 — Conciliação e Prontidão
 
-## Passo 2 — Conciliação e Prontidão (último passo da skill)
-
-**Alvo em `$HERDR_TAB_ID`:** **painel coordenador** à esquerda (`40%`) e **grade 2x2** à direita (`60%`, 2 em cima e 2 em baixo), com 4 agentes `opencode` em `opencode-go/muse-spark-1.3-contributor` (`xhigh`).
+**Alvo:** coluna esquerda (`40%`) com coordenador em cima e planejador abaixo; grade 2x2 à direita (`60%`) com `exec-1` (sup. esq.), `exec-2` (sup. dir.), `exec-3` (inf. esq.) e `pesq` (inf. dir.).
 
 1. **Conciliar painéis:**
-   - Preserve `$HERDR_PANE_ID` e reaproveite painéis `opencode` ou `shell livre` já posicionados na área direita.
-   - Feche painéis `shell livre` excedentes (`herdr pane close <id>`) que ultrapassem os 4 executores ou quebrem a **grade 2x2**.
-   - Se houver painel excedente em `ocupado:<bin>`, consulte o usuário (`ask_question` quando disponível) antes de fechar.
-   - Crie os painéis faltantes com `--no-focus` e `--cwd "$PWD"` (`--ratio` define a proporção do painel existente):
-     1. `herdr pane split --pane "$HERDR_PANE_ID" --direction right --ratio 0.4 --cwd "$PWD" --no-focus` → `p1` (área direita, 60%)
-     2. `herdr pane split --pane "$p1" --direction right --ratio 0.5 --cwd "$PWD" --no-focus` → `p2` (sup. direito)
-     3. `herdr pane split --pane "$p1" --direction down --ratio 0.5 --cwd "$PWD" --no-focus` → `p3` (inf. esquerdo)
-     4. `herdr pane split --pane "$p2" --direction down --ratio 0.5 --cwd "$PWD" --no-focus` → `p4` (inf. direito)
-   - Se já houver painéis parciais na área direita, ancore os splits neles para completar os 4 quadrantes.
+   - Preserve `$HERDR_PANE_ID`; reaproveite painéis na área direita.
+   - Feche `shell livre` excedentes que quebrem a grade; `ocupado:<bin>` ou `opencode` em trabalho → `ask_question` antes.
+   - Crie faltantes com `--no-focus` e `--cwd "$PWD"` (`--ratio` proporcional ao painel existente):
+     1. `herdr pane split --pane "$HERDR_PANE_ID" --direction right --ratio 0.4 --cwd "$PWD" --no-focus` → `p1`
+     2. `herdr pane split --pane "$p1" --direction right --ratio 0.5 --cwd "$PWD" --no-focus` → `p2`
+     3. `herdr pane split --pane "$p1" --direction down --ratio 0.5 --cwd "$PWD" --no-focus` → `p3`
+     4. `herdr pane split --pane "$p2" --direction down --ratio 0.5 --cwd "$PWD" --no-focus` → `p4`
+   - Com painéis parciais, ancore os splits neles para completar os 4 quadrantes (`p1=exec-1`, `p2=exec-2`, `p3=exec-3`, `p4=pesq`).
 
-2. **Subir e verificar os 4 agentes:**
-   - Em cada quadrante em `shell livre`, execute `herdr agent start <papel> --kind opencode --pane <id>` (`worker-1` a `worker-4`). Em `agent_not_ready`, inspecione `--source visible` e consulte o usuário antes de enviar teclas.
-   - Aguarde todos em `idle`/`done` (`herdr agent wait <papel> --timeout 60000`) e leia `herdr agent read <papel> --source visible` nos 4 para confirmar `Muse Spark 1.3 Contributor` (`OpenCode Go`) e variante `xhigh`; se algum divergir, informe o usuário antes de prosseguir.
+2. **Nomes:** `<tN>` = sufixo de `$HERDR_TAB_ID` após `:`, em minúsculas (`wC:tC` → `tc`); nomes `<tN>-exec-1`, `<tN>-exec-2`, `<tN>-exec-3`, `<tN>-pesq`, `<tN>-plan`.
 
-3. **Avaliar `/new` nos reutilizados:**
-   - Para cada `opencode` pré-existente, leia `--source visible`: se houver contexto de trabalho anterior não relacionado, envie `herdr agent prompt <papel> "/new"` (sem `--wait`) e confirme a tela limpa via `--source visible`; preserve o contexto apenas se a frente continuar diretamente o trabalho aberto ali.
+3. **Subir os painéis (sem helper):**
+   - Em cada painel `shell livre`, exporte o ambiente no shell do painel via `herdr pane run <pane> "..."`:
+     - Repo (`plan`, `exec-1..3`): `cd "$PWD"`; `export XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}" OPENCODE_CONFIG_CONTENT='<json>'` com `{"model":"<modelo-base>","default_agent":"<perfil>","agents":{"<perfil>":{"model":"<modelo>#<variante>"}}}`.
+     - Pesquisador: `cd "$HOME/agentes/pesquisador"`; `export XDG_CONFIG_HOME="$HOME/agentes/pesquisador/.config" OPENCODE_DISABLE_PROJECT_CONFIG=1 OPENCODE_DISABLE_CLAUDE_CODE_PROMPT=1 OPENCODE_CONFIG_CONTENT='{"model":"<modelo-base>","default_agent":"pesquisador","agents":{"pesquisador":{"model":"<modelo>#<variante>"}}}'`.
+   - Inicie: `herdr agent start <nome> --kind opencode --pane <pane> -- --standalone`.
+   - Aguarde `idle` (`herdr agent wait <nome> --timeout 60000`) e leia `herdr agent read <nome> --source visible --lines 40` até aparecer `<Label> · <Modelo exibido> · <variante>` (`Label` = `Exec-1..3`/`Planejador`/`Pesquisador`). Se a variante não for a alvo, envie `ctrl+t` via `herdr agent send-keys <nome> ctrl+t` até a linha mostrar `· <variante>` (máx. 12 ciclos).
+   - Painel `opencode` pré-existente só é reaproveitado se a tela mostrar o label/modelo/variante do papel; caso contrário, `/exit` via `herdr agent prompt <nome> "/exit"`, confirme o prompt do shell por `herdr pane read <pane> --source visible`, **aguarde o nome sair de `herdr agent list`** (evita `agent_name_taken`) e suba com o papel correto no mesmo painel/nome. Trabalho em andamento → `ask_question`.
+   - Painel reaproveitado com contexto anterior não relacionado: `herdr agent prompt <nome> "/new"` (sem `--wait`) e confirme a tela limpa.
 
-4. **Encerramento obrigatório (sem puxar tarefa):**
-   - Com a grade pronta, encerre a skill aqui com tabela do estado final (`grade 2x2: 4/4`, modelo/variante confirmados).
-   - NÃO pergunte qual a próxima tarefa. NÃO alinhe tarefa, escopo ou estratégia de colisão (`particionamento` vs `worktree`) agora — isso acontece só quando o orquestrador for delegar, fora da skill.
+4. **Planejador (por último):** com o 2x2 pronto, divida o coordenador para baixo:
+   `herdr pane split --pane "$HERDR_PANE_ID" --direction down --ratio 0.5 --cwd "$PWD" --no-focus` → `pplan` e inicie `<tN>-plan` como acima.
 
-**Critério de conclusão:** **grade 2x2** completa (`40%`/`60%`), 4 `opencode` em `idle`/`done` confirmados no modelo e variante alvo, skill encerrada sem perguntar próxima tarefa.
+5. **Encerrar:** emita a tabela final (`executores: 3/3`, `planejador: ok`, `pesquisador: ok`, `sandbox: ok`, modelos/variantes confirmados) e encerre sem perguntar próxima tarefa.
 
-## Uso posterior (fora da skill — não executar automaticamente)
+**Critério de conclusão:** grade 2x2 (3 executores + pesquisador) e planejador abaixo do coordenador, todos em `idle`/`done` com perfil/modelo/variante confirmados; skill encerrada.
 
-Os Passos 3 e 4 abaixo são referência para quando o orquestrador for delegar, em outra conversa. A skill NÃO os executa.
+## Protocolos e operação (referência)
 
-### Fan-out / fan-in (referência)
-
-1. **Fan-out:** envie `herdr agent prompt <papel> "<brief>"` (sem `--wait`) em paralelo para as frentes necessárias (até 4). Todo **brief de delegação** contém:
-   - **Objetivo** e critério verificável de pronto;
-   - **Escopo** (diretório/arquivos autorizados, isolado das demais frentes);
-   - **Restrições** (operar só no próprio escopo e manter o controle do `herdr` exclusivo do **painel coordenador**);
-   - **Resposta:** resumo curto e objetivo no terminal.
-2. **Fan-in:** confirme `working`/`blocked` via `herdr agent list` e aguarde com `herdr agent wait <papel> --timeout 180000`.
-   - Em `blocked`: leia `--source visible` e consulte o usuário antes de responder qualquer diálogo.
-   - Em `agent_prompt_stalled`, `timeout` ou `unknown`: leia `herdr agent get <papel>` e `--source visible` antes de agir; faça no máximo 1 reenvio se confirmar que o prompt não entrou.
-   - Em falha ou rate-limit de executor, consulte o usuário antes de trocar CLI ou modelo.
-
-**Critério de conclusão:** todas as frentes acionadas em `idle`/`done` com entrega reportada.
-
-### Verificação e Manutenção (referência)
-
-1. Leia cada entrega com `herdr agent read <papel> --source recent-unwrapped --lines 120` (use fallback em arquivo temporário de `herdr/SKILL.md` se vier cortada).
-2. Valide alterações de código (`git status`, `git diff` ou testes) antes de consolidar ao usuário.
-3. **Manutenção permanente:** mantenha o **painel coordenador** e os 4 painéis da **grade 2x2** sempre abertos ao final. Para cada `opencode` utilizado na rodada, envie `herdr agent prompt <papel> "/new"` (sem `--wait`) e confirme via `--source visible` que voltou limpo para a próxima rodada.
-4. Remova worktrees temporários após merge apenas quando nenhum painel aberto operar dentro deles; caso contrário, informe o caminho remanescente.
-
-**Critério de conclusão:** entregas validadas e consolidadas, com os 4 painéis da **grade 2x2** abertos e zerados via `/new`.
+- **Handoff de 5 campos** (Objetivo; Arquivos permitidos com posse exclusiva; Critério de aceite exato; O que NÃO mexer; Retorno esperado com status/arquivos/diff/saída) — template completo em `DELEGACAO.md`.
+- **Envelope Fechado** (Stack/versões abstratas + restrição técnica + pergunta objetiva; proibido código proprietário, nomes de cliente/negócio, caminhos locais, segredos ou histórico completo).
+- **Escada de escalonamento:** executor corrige pelo log → troca lateral de família → revisão de segurança com `MiMo-V2.6-Pro` no `exec-2` → pesquisa externa com o pesquisador (`MiniMax M4` só em decisão crítica) → planejador só em falha estrutural/redesign.
+- **Troca de modelo no mesmo painel:** `/exit`, confirme o prompt do shell e reinicie com o mesmo nome/painel usando o modelo secundário do papel (`pesq`: `MiniMax M4#high`; `exec-1`: `MiMo-V2.6-Flash#low`; `exec-2`: `MiMo-V2.6-Pro#medium`; `exec-3`: `MiMo-V2.6-Flash#low`). Coordenador troca manualmente via `/models`.
+- **Cota:** `opencode api get /api/experimental/usage/limits` (rolling 5h = 20% do mensal; weekly = 50%, reset segunda 00:00 UTC).
+- **Manutenção:** ao fim da rodada, `/new` em planejador, pesquisador e executores usados, confirmando a tela limpa; painéis permanecem abertos.
+- **Limitação conhecida:** esta variante foi atualizada junto com a skill principal, mas o runtime Gemini não foi validado ao vivo nesta máquina; se o harness não suportar `herdr pane run`/`OPENCODE_CONFIG_CONTENT`, use o helper `herdr-opencode-worker` (se disponível) ou valide os comandos antes de operar.

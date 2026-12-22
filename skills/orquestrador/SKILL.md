@@ -1,6 +1,6 @@
 ---
 name: orquestrador
-description: Prepara no Herdr a grade 2x2 de executores e o painel do planejador; encerra na prontidão, sem executar tarefa.
+description: Prepara no Herdr 6 painéis fixos — coordenador (sessão atual), planejador, pesquisador isolado e 3 executores especializados — e encerra na prontidão, sem executar tarefa.
 disable-model-invocation: true
 ---
 
@@ -8,90 +8,80 @@ disable-model-invocation: true
 
 Você opera no **painel coordenador** (`$HERDR_PANE_ID`) da aba `$HERDR_TAB_ID`. Use `subagent` só quando painéis Herdr estiverem indisponíveis ou quando pedido.
 
-**Alvos:** 4 executores `opencode` no padrão do helper `herdr-opencode-worker`; 1 planejador em `opencode-go/kimi-k3.1-pro`, variante `high`, no painel abaixo do coordenador.
+**Alvos (6 papéis fixos):**
 
-**Prontidão é o fim da skill:** ao concluir o Passo 2, encerre com a tabela de estado; a próxima tarefa e a delegação ficam para outra conversa. Para planejar e delegar, leia [`DELEGACAO.md`](DELEGACAO.md).
+| Papel | Painel / nome | Perfil OpenCode | Modelo principal | Secundário / troca | cwd |
+|---|---|---|---|---|---|
+| Coordenador | `$HERDR_PANE_ID` (sessão atual) | `orquestrador` | recomendação `opencode-go/muse-ember-1.1` | `opencode-go/mimo-v2.6-flash#low` se bloqueio/mídia | repo |
+| Planejador | `<tN>-plan` | `planejador` | `opencode-go/kimi-k3.1-pro#high` | — | repo |
+| Pesquisador | `<tN>-pesq` | `pesquisador` (isolado) | `opencode-go/mimo-v2.6-pro#medium` | `opencode-go/minimax-m4#high` | `~/agentes/pesquisador` |
+| Executor 1 | `<tN>-exec-1` | `exec-1` | `opencode-go/deepseek-v4.1-flash#low` | `opencode-go/mimo-v2.6-flash#low` | repo |
+| Executor 2 | `<tN>-exec-2` | `exec-2` | `opencode-go/glm-5.3-flash#low` (`#high` só bug difícil) | `opencode-go/mimo-v2.6-pro#medium` (segurança) | repo |
+| Executor 3 | `<tN>-exec-3` | `exec-3` | `opencode-go/qwen3.8-flash#low` (`#medium` em layout complexo) | `opencode-go/mimo-v2.6-flash#low` (mídia) | repo |
 
-**Por quê:** escrever o brief e delegar são duas verificações da mesma tarefa — uma pelo orquestrador, outra pelo executor; o preparo existe para que isso aconteça com a grade já pronta.
+- **Coordenação:** a sessão atual é o coordenador; a skill não cria um 7º painel nem altera o modelo dela.
+- **Pesquisador:** `--role pesq` no helper já isola config (`XDG_CONFIG_HOME` próprio), roda `opencode --standalone`, desativa config de projeto/CLAUDE e entra em `~/agentes/pesquisador` (sem `.git`, sem symlink, sem acesso ao repo).
+- **Prontidão é o fim da skill:** ao concluir o Passo 2, encerre com a tabela de estado; a próxima tarefa e a delegação ficam para outra conversa. Para planejar, delegar, trocar modelos e usar protocolos, leia [`DELEGACAO.md`](DELEGACAO.md).
+- **Por quê:** escrever o brief e delegar são duas verificações da mesma tarefa — uma pelo orquestrador, outra pelo executor; o preparo existe para que isso aconteça com a grade já pronta.
 
-**Divergência** (estado observado fora do alvo em `agent get`/`Build ·`: modelo ou variante que não batem, `agent_not_ready`, tela inesperada, painel `ocupado:<bin>` que precise ser fechado): leia `herdr agent get <papel>` e `herdr agent read <papel> --source visible --lines 40`, relate o que viu e consulte o usuário (`question` quando disponível) antes de agir. Exceção: o estado observado manda sobre o exit code do helper — se o helper falhou mas a tela confirma modelo e variante e o agente está `idle`, releia a tela uma vez e siga.
+**Divergência** (estado observado fora do alvo em `agent get`/`Build ·`: agente/modelo/variante que não batem, `agent_not_ready`, tela inesperada, painel `ocupado:<bin>` que precise ser fechado, painel `opencode` com trabalho em andamento que será convertido): leia `herdr agent get <papel>` e `herdr agent read <papel> --source visible --lines 40`, relate o que viu e consulte o usuário (`question` quando disponível) antes de agir. Exceção: o estado observado manda sobre o exit code do helper — se o helper falhou mas a tela confirma perfil/modelo/variante e o agente está `idle`, releia a tela uma vez e siga.
 
 A skill `herdr` é a fonte da verdade para sintaxe e semântica dos comandos `herdr` citados aqui.
 
 ## Passo 0 — Pré-requisitos
 
-1. **Dentro do Herdr:** `test "${HERDR_ENV:-}" = 1`.
-2. **Binário `herdr` no `PATH`:** `command -v herdr`. Ausente → informe que é preciso instalar o Herdr CLI e abrir a sessão dentro do Herdr.
-3. **Skill `herdr` instalada:** `~/.config/opencode/skills/herdr/SKILL.md` ou `~/.gemini/config/skills/herdr/SKILL.md`.
-4. **Helper e modelo dos executores:**
-   ```bash
-   command -v herdr-opencode-worker
-   read -r ALVO_MODEL ALVO_VARIANT < <(herdr-opencode-worker --defaults)
-   opencode models | grep -qx "$ALVO_MODEL"
-   ```
-5. **Modelo do planejador:** `opencode models | grep -qx opencode-go/kimi-k3.1-pro`.
+Atalho: rode **`orquestrador-doctor`**. Ele valida os pré-requisitos e, se tudo passar, já imprime o diagnóstico do Passo 1. Saída não zero (`FALHA ...`) → relate as linhas de falha e encerre; instalar/ajustar é decisão do usuário.
 
-Item ausente → informe o que falta e encerre; instalar é decisão do usuário. O OpenCode faz fallback silencioso quando o modelo configurado não existe, então o alvo precisa estar no catálogo antes de subir qualquer agente.
+Checagens cobertas pelo doctor:
+1. Dentro do Herdr (`HERDR_ENV=1`), `herdr` no `PATH`, skill `herdr` instalada (`~/.config/opencode/skills/herdr/SKILL.md` ou `~/.gemini/config/skills/herdr/SKILL.md`), `opencode` e helper `herdr-opencode-worker` disponíveis.
+2. Os 5 modelos principais e os 4 secundários existem no catálogo `opencode-go` (via `herdr-opencode-worker --defaults --role ... [--alt]`).
+3. Perfis globais `orquestrador`, `planejador`, `exec-1..3` instalados em `~/.config/opencode/agents/`.
+4. Sandbox `~/agentes/pesquisador` existe, sem `.git`, sem symlink, com config isolada e agente `pesquisador`; override de variantes do MiMo-V2.6 presente na config global e na isolada.
 
-**Critério de conclusão:** os 5 itens confirmados, ou o item que faltou relatado e a skill encerrada.
+**Critério de conclusão:** `orquestrador-doctor` saiu 0, ou as `FALHA` foram relatadas e a skill encerrada.
 
 ## Passo 1 — Diagnóstico (somente leitura)
 
-Atalho: `orquestrador-doctor` roda os Passos 0 e 1 numa tacada (valida pré-requisitos, incluindo o modelo do planejador, imprime a tabela compacta e `opencode: disponível | grade 2x2: N/4 | planejador: ok|ausente`; sai 1 se algum pré-requisito faltar).
-
-Equivalente manual:
-
-```bash
-herdr pane layout --pane "$HERDR_PANE_ID"
-herdr pane list --workspace "$HERDR_WORKSPACE_ID" | jq -r --arg t "$HERDR_TAB_ID" '.result.panes[] | select(.tab_id==$t) | [.pane_id, (.agent // "-"), (.agent_status // "-"), .cwd] | @tsv'
-herdr agent list | jq -r --arg t "$HERDR_TAB_ID" '.result.agents[] | select(.tab_id==$t) | [(.name // "-"), .pane_id, .agent, .agent_status, .cwd] | @tsv'
-command -v opencode
-```
-
-Classifique cada painel de `$HERDR_TAB_ID` em 1 token, lendo `herdr pane process-info --pane <id>`: `coordenador` | `planejador` (agente com nome terminado em `-plan`) | `shell livre` | `ocupado:<bin>`.
-
-Exiba tabela compacta (`<=80` cols):
+Use a tabela impressa pelo `orquestrador-doctor`:
 
 ```
-| pane | tab | cwd (~24 chars, …) | estado | uso |
-opencode: <disponível|ausente> | grade 2x2: <N>/4 | planejador: <ok|ausente>
+pane    cwd    estado    uso    agente
+...
+opencode: disponível | executores: N/3 | planejador: ok|ausente | pesquisador: ok|ausente | sandbox: ok
 ```
 
-`opencode` ausente → encerre aqui.
+Classificação por painel de `$HERDR_TAB_ID`: `coordenação` (o painel atual), `planejador` (`*-plan`), `pesquisador` (`*-pesq`), `executor` (`*-exec-*` ou outro `opencode`), `livre` (shell livre) ou `ocupado`.
 
-**Critério de conclusão:** tabela com todos os painéis de `$HERDR_TAB_ID`, disponibilidade do `opencode`, lacunas da **grade 2x2** e estado do **planejador**.
+**Critério de conclusão:** tabela com todos os painéis da aba, disponibilidade do `opencode` e lacunas de `executores: N/3`, planejador, pesquisador e sandbox.
 
 ## Passo 2 — Conciliação e Prontidão
 
-**Alvo:** coluna esquerda com o **coordenador** (`40%`) e o **planejador** abaixo; **grade 2x2** à direita (`60%`).
+**Alvo:** coluna esquerda (`40%`) com o **coordenador** em cima e o **planejador** abaixo; **grade 2x2** à direita (`60%`) com `exec-1` (sup. esq.), `exec-2` (sup. dir.), `exec-3` (inf. esq.) e `pesq` (inf. dir.).
 
 1. **Conciliar painéis:**
-   - Preserve `$HERDR_PANE_ID` e reaproveite painéis `opencode` ou `shell livre` já posicionados na área direita.
-   - Feche painéis `shell livre` que ultrapassem os 4 executores ou quebrem a grade.
+   - Preserve `$HERDR_PANE_ID` e reaproveite painéis na área direita. Um painel faz parte da grade quando está em `shell livre` ou já é `opencode` no moldes abaixo.
+   - Feche painéis `shell livre` excedentes que ultrapassem os 4 quadrantes ou quebrem a grade. Painel `ocupado:<bin>` ou `opencode` com trabalho em andamento que precise sair → **Divergência** (pergunte antes).
    - Crie os painéis faltantes com `--no-focus` e `--cwd "$PWD"`:
-     1. `herdr pane split --pane "$HERDR_PANE_ID" --direction right --ratio 0.4 --cwd "$PWD" --no-focus` → `p1` (área direita)
+     1. `herdr pane split --pane "$HERDR_PANE_ID" --direction right --ratio 0.4 --cwd "$PWD" --no-focus` → `p1` (área direita, 60%)
      2. `herdr pane split --pane "$p1" --direction right --ratio 0.5 --cwd "$PWD" --no-focus` → `p2` (sup. direito)
      3. `herdr pane split --pane "$p1" --direction down --ratio 0.5 --cwd "$PWD" --no-focus` → `p3` (inf. esquerdo)
      4. `herdr pane split --pane "$p2" --direction down --ratio 0.5 --cwd "$PWD" --no-focus` → `p4` (inf. direito)
-   - Com painéis parciais na direita, ancore os splits neles para completar os 4 quadrantes.
+   - Com painéis parciais na direita, ancore os splits neles para completar os 4 quadrantes (`p1=exec-1`, `p2=exec-2`, `p3=exec-3`, `p4=pesq`).
 
-2. **Subir os 4 executores:**
-   - Nomes únicos: use o id da aba como prefixo — `<tN>-1`…`<tN>-4`, onde `<tN>` é o sufixo de `$HERDR_TAB_ID` (ex.: aba `wC:t6` → `t6-1`…`t6-4`). É único por construção entre abas e válido em `[a-z][a-z0-9_-]{0,31}`; se o nome ainda estiver vivo, acrescente sufixo numérico até achar livre.
-   - Em cada quadrante em `shell livre`: `herdr-opencode-worker --pane <id> --name <papel>`.
-   - O helper sobe o agente e confirma `Build · <modelo> · <variante>` (detalhes em `herdr-opencode-worker --help`); use o helper porque o `opencode` interativo não fixa modelo/variante.
-   - Os 4 helpers retornaram `ok` → siga; falha do helper → verifique o estado observado conforme **Divergência**.
+2. **Nomes e reutilização:**
+   - `<tN>` é o sufixo de `$HERDR_TAB_ID` depois de `:` em minúsculas (`wC:tC` → `tc`; `wC:t6` → `t6`), para respeitar `[a-z][a-z0-9_-]{0,31}`. Nomes: `<tN>-exec-1`, `<tN>-exec-2`, `<tN>-exec-3`, `<tN>-pesq`, `<tN>-plan`. Se ainda estiver vivo, acrescente sufixo numérico até achar livre.
+   - Painel em `shell livre`: suba com `herdr-opencode-worker --pane <id> --name <nome> --role <exec-1|exec-2|exec-3> --cwd "$PWD"`; para o pesquisador use `--role pesq` sem `--cwd` (o helper força a sandbox e rejeita outro diretório).
+   - Painel `opencode` pré-existente: só reaproveite como papel se a tela mostrar o agente/label e modelo/variante alvo (`Exec-1..3`/`Planejador`/`Pesquisador`). Nesse caso, se houver contexto anterior não relacionado, envie `herdr agent prompt <nome> "/new"` (sem `--wait`) e confirme a tela limpa.
+   - Painel `opencode` fora do alvo (perfil antigo, modelo errado ou sem label de papel): encerre com `herdr agent prompt <nome> "/exit"`, confirme via `herdr pane read <id> --source visible` que voltou ao prompt do shell **e aguarde o nome sair de `herdr agent list`** (o Herdr pode recusar o mesmo nome por alguns segundos com `agent_name_taken`); então suba com o helper no mesmo painel/nome. Se houver trabalho em andamento → **Divergência**.
+   - Cheque `herdr agent read <papel> --source visible --lines 40`: o helper já confirma `Label · Modelo · variante` (e cicla variante via `ctrl+t` até o alvo). Falha do helper → **Divergência**.
 
-3. **Reutilizados:** para cada `opencode` pré-existente, leia `--source visible` e a linha `Build ·`:
-   - **Modelo e variante no alvo** → com contexto de trabalho anterior não relacionado, envie `herdr agent prompt <papel> "/new"` (sem `--wait`) e confirme a tela limpa. Preserve o contexto só quando a frente continuar o trabalho aberto ali.
-   - **Fora do alvo** → `/new` limpa a conversa e mantém o modelo do processo. Encerre o agente do painel (`herdr agent prompt <papel> "/exit"`) e confirme via `herdr pane read <id> --source visible` que o painel voltou ao prompt do shell; então suba com o helper, reutilizando o mesmo nome. `herdr agent list` pode seguir mostrando o agente encerrado: o sinal confiável é o prompt do shell na tela. Painel com trabalho em andamento → **divergência**.
-
-4. **Planejador (por último):** com o 2x2 pronto, divida o coordenador para baixo — dividir antes quebra a geometria.
+3. **Planejador (por último):** com a grade 2x2 pronta, divida o coordenador para baixo — dividir antes quebra a geometria.
    ```bash
    herdr pane split --pane "$HERDR_PANE_ID" --direction down --ratio 0.5 --cwd "$PWD" --no-focus   # → pplan
-   herdr-opencode-worker --pane <pplan> --name <tN>-plan --model opencode-go/kimi-k3.1-pro --variant high --display Kimi
+   herdr-opencode-worker --pane <pplan> --name <tN>-plan --role plan --cwd "$PWD"
    ```
-   `--display Kimi` faz o helper falhar em vez de aceitar fallback de modelo. Nome único e reutilização como no item 3. Variante `high` não confirmada na linha `Build ·` → **divergência**.
+   Reutilização/conversão como no item 2.
 
-5. **Encerrar:** emita a tabela do estado final (`grade 2x2: 4/4`, `planejador: ok`, modelos/variantes confirmados) e encerre a skill.
+4. **Encerrar:** exiba a tabela do estado final (`executores: 3/3`, `planejador: ok`, `pesquisador: ok`, `sandbox: ok`, modelos/variantes confirmados na tela) e encerre a skill sem perguntar próxima tarefa.
 
-**Critério de conclusão:** grade 2x2 `4/4` em `idle`/`done` no modelo e variante alvo, planejador em `idle`/`done` em `opencode-go/kimi-k3.1-pro` `high`, tabela final emitida.
+**Critério de conclusão:** grade 2x2 à direita (`exec-1`, `exec-2`, `exec-3`, `pesq`) + planejador abaixo do coordenador; `executores: 3/3`, `planejador: ok`, `pesquisador: ok` em `idle`/`done` nos modelos/variantes alvo; tabela final emitida.
