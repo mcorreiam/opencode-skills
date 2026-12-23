@@ -1,7 +1,7 @@
 ---
 description: Executor 2 — lógica pesada, debugging difícil, testes complexos e revisão de segurança; executa só o escopo autorizado.
 mode: primary
-model: "opencode-go/glm-5.3-flash#low"
+model: "openrouter/deepseek/deepseek-v4.1-flash-1214#high"
 permissions:
   - action: webfetch
     resource: "*"
@@ -17,6 +17,15 @@ permissions:
     effect: deny
   - action: external_directory
     resource: "/tmp/**"
+    effect: allow
+  - action: external_directory
+    resource: "/home/marco/projects/esteira-dev/**"
+    effect: allow
+  - action: external_directory
+    resource: "/home/marco/projects/opencode-skills/**"
+    effect: allow
+  - action: external_directory
+    resource: "/home/marco/projects/vibetest-server/**"
     effect: allow
   - action: edit
     resource: "*"

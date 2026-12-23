@@ -1,6 +1,6 @@
 ---
 name: orquestrador
-description: Prepara no Herdr 6 painéis fixos (coordenador atual, planejador, pesquisador isolado e 3 executores) usando modelos OpenCode Go validados; adaptação Gemini com invoke_subagent e ask_question.
+description: Prepara no Herdr 6 painéis fixos (coordenador atual, planejador, pesquisador isolado e 3 executores) usando modelos OpenCode Go validados; QA sobe sob demanda; adaptação Gemini com invoke_subagent e ask_question.
 disable-model-invocation: true
 ---
 
@@ -18,14 +18,16 @@ Você opera no **painel coordenador** (`$HERDR_PANE_ID`) em **escopo local** (`$
 
 | Papel | Nome Herdr | Perfil OpenCode | Principal | Secundário | cwd |
 |---|---|---|---|---|---|
-| Coordenador | `$HERDR_PANE_ID` (sessão atual) | `orquestrador` | recomendação `opencode-go/muse-ember-1.1` | `opencode-go/mimo-v2.6-flash#low` | repo |
+| Coordenador | `$HERDR_PANE_ID` (sessão atual) | `orquestrador` | recomendação `opencode-go/muse-ember-1.1#high` | `opencode-go/mimo-v2.6-flash#low` | repo |
 | Planejador | `<tN>-plan` | `planejador` | `opencode-go/kimi-k3.1-pro#high` | — | repo |
 | Pesquisador | `<tN>-pesq` | `pesquisador` (isolado) | `opencode-go/mimo-v2.6-pro#medium` | `opencode-go/minimax-m4#high` | `~/agentes/pesquisador` |
-| Executor 1 | `<tN>-exec-1` | `exec-1` | `opencode-go/deepseek-v4.1-flash#low` | `opencode-go/mimo-v2.6-flash#low` | repo |
-| Executor 2 | `<tN>-exec-2` | `exec-2` | `opencode-go/glm-5.3-flash#low` (`#high` só bug difícil) | `opencode-go/mimo-v2.6-pro#medium` (segurança) | repo |
-| Executor 3 | `<tN>-exec-3` | `exec-3` | `opencode-go/qwen3.8-flash#low` (`#medium` layout complexo) | `opencode-go/mimo-v2.6-flash#low` (mídia) | repo |
+| Executor 1 | `<tN>-exec-1` | `exec-1` | `opencode-go/deepseek-v4.1-flash#high` | `opencode-go/mimo-v2.6-flash#low` | repo |
+| Executor 2 | `<tN>-exec-2` | `exec-2` | `opencode-go/glm-5.3-flash#high` | `opencode-go/mimo-v2.6-pro#medium` (segurança) | repo |
+| Executor 3 | `<tN>-exec-3` | `exec-3` | `opencode-go/qwen3.8-flash#medium` | `opencode-go/mimo-v2.6-flash#low` (mídia) | repo |
+| QA (sob demanda) | `<tN>-qa` | `qa` | `opencode-go/deepseek-v4.1-flash#high` | `opencode-go/mimo-v2.6-pro#medium` (visual/UX) | repo |
 
 - O **coordenador** é a sessão atual: não crie 7º painel nem tente fixar o modelo dela por esta skill.
+- **QA sob demanda:** fica fora da grade fixa e só sobe numa aba própria (`herdr tab create` + `herdr-opencode-worker --role qa`) quando há entrega para validar; testa/escreve testes, nunca código de produto; protocolo canônico na seção “QA sob demanda” de `DELEGACAO.md`.
 - **Pesquisador** roda em `~/agentes/pesquisador` com config isolada (`XDG_CONFIG_HOME=~/agentes/pesquisador/.config`, `OPENCODE_DISABLE_PROJECT_CONFIG=1`, `OPENCODE_DISABLE_CLAUDE_CODE_PROMPT=1`, `opencode --standalone`, `instructions: []`), sem acesso ao repo.
 - **Proibido:** modelos MiMo descontinuados, variantes de cota reduzida (`-fast`), `max`/`minimal`/`xhigh` em MiMo-V2.6; GLM sem `medium`; Qwen sem `high`.
 
@@ -40,7 +42,7 @@ Não instale nada sozinho; se faltar, informe e pare.
 1. Dentro do Herdr: `test "${HERDR_ENV:-}" = 1`; `herdr` no `PATH`.
 2. Skill `herdr` instalada (por exemplo `~/.gemini/config/skills/herdr/SKILL.md`).
 3. `opencode` no `PATH` e os modelos do mapa presentes no catálogo: `opencode models` deve conter `opencode-go/kimi-k3.1-pro`, `opencode-go/mimo-v2.6-pro`, `opencode-go/minimax-m4`, `opencode-go/deepseek-v4.1-flash`, `opencode-go/glm-5.3-flash`, `opencode-go/qwen3.8-flash` e `opencode-go/mimo-v2.6-flash`.
-4. Perfis globais em `~/.config/opencode/agents/` (`orquestrador`, `planejador`, `exec-1`, `exec-2`, `exec-3`), config isolada + agente `pesquisador` em `~/agentes/pesquisador/.config/opencode/`, e override de `capabilities.reasoning.effort = ["low","medium","high"]` para `mimo-v2.6-pro`/`mimo-v2.6-flash` na config global e na isolada.
+4. Perfis globais em `~/.config/opencode/agents/` (`orquestrador`, `planejador`, `exec-1`, `exec-2`, `exec-3`, `qa`), skills `vibetest` e `vibetest-server` em `~/.config/opencode/skills/`, config isolada + agente `pesquisador` em `~/agentes/pesquisador/.config/opencode/`, e override de `capabilities.reasoning.effort = ["low","medium","high"]` para `mimo-v2.6-pro`/`mimo-v2.6-flash` na config global e na isolada.
 5. Se o helper `herdr-opencode-worker` estiver disponível no PATH, prefira-o para subir os painéis (ele resolve papel/modelo/variante, isola o pesquisador e cicla variante na TUI). Esta variante documenta o caminho sem helper.
 
 **Critério de conclusão:** pré-requisitos confirmados, ou o que faltou relatado e a skill encerrada.
@@ -56,13 +58,13 @@ herdr agent list
 command -v opencode
 ```
 
-Para cada painel de `$HERDR_TAB_ID`, leia `herdr pane process-info --pane <id>` e o `herdr agent list` e classifique em 1 token: `coordenador` | `planejador` (`*-plan`) | `pesquisador` (`*-pesq`) | `executor` (`*-exec-*` ou outro `opencode`) | `shell livre` | `ocupado:<bin>`.
+Para cada painel de `$HERDR_TAB_ID`, leia `herdr pane process-info --pane <id>` e o `herdr agent list` e classifique em 1 token: `coordenador` | `planejador` (`*-plan`) | `pesquisador` (`*-pesq`) | `executor` (`*-exec-*` ou outro `opencode`) | `qa` (`*-qa`) | `shell livre` | `ocupado:<bin>`.
 
 Exiba tabela compacta (`<=80` cols):
 
 ```
 | pane | cwd (~24 chars, …) | estado | uso |
-opencode: <disponível|ausente> | executores: <N>/3 | planejador: <ok|ausente> | pesquisador: <ok|ausente> | sandbox: <ok|ausente>
+opencode: <disponível|ausente> | executores: <N>/3 | planejador: <ok|ausente> | pesquisador: <ok|ausente> | sandbox: <ok|ausente> | qa: <ok (sob demanda)|ativo>
 ```
 
 **Critério de conclusão:** tabela com todos os painéis de `$HERDR_TAB_ID`, disponibilidade do `opencode`, lacunas de executores (3), planejador, pesquisador e sandbox.
@@ -102,9 +104,10 @@ opencode: <disponível|ausente> | executores: <N>/3 | planejador: <ok|ausente> |
 ## Protocolos e operação (referência)
 
 - **Handoff de 5 campos** (Objetivo; Arquivos permitidos com posse exclusiva; Critério de aceite exato; O que NÃO mexer; Retorno esperado com status/arquivos/diff/saída) — template completo em `DELEGACAO.md`.
+- **QA sob demanda:** brief próprio em `DELEGACAO.md`; sobe em aba própria, testa com testes do projeto + `vibetest` + `vibetest-server`, só cria/edita testes, e falha reproduzida volta ao executor dono.
 - **Envelope Fechado** (Stack/versões abstratas + restrição técnica + pergunta objetiva; proibido código proprietário, nomes de cliente/negócio, caminhos locais, segredos ou histórico completo).
-- **Escada de escalonamento:** executor corrige pelo log → troca lateral de família → revisão de segurança com `MiMo-V2.6-Pro` no `exec-2` → pesquisa externa com o pesquisador (`MiniMax M4` só em decisão crítica) → planejador só em falha estrutural/redesign.
-- **Troca de modelo no mesmo painel:** `/exit`, confirme o prompt do shell e reinicie com o mesmo nome/painel usando o modelo secundário do papel (`pesq`: `MiniMax M4#high`; `exec-1`: `MiMo-V2.6-Flash#low`; `exec-2`: `MiMo-V2.6-Pro#medium`; `exec-3`: `MiMo-V2.6-Flash#low`). Coordenador troca manualmente via `/models`.
+- **Escada de escalonamento:** executor corrige pelo log (inclui falha reproduzida pelo QA) → troca lateral de família → revisão de segurança com `MiMo-V2.6-Pro` no `exec-2` → pesquisa externa com o pesquisador (`MiniMax M4` só em decisão crítica) → planejador só em falha estrutural/redesign.
+- **Troca de modelo no mesmo painel:** `/exit`, confirme o prompt do shell e reinicie com o mesmo nome/painel usando o modelo secundário do papel (`pesq`: `MiniMax M4#high`; `exec-1`: `MiMo-V2.6-Flash#low`; `exec-2`: `MiMo-V2.6-Pro#medium`; `exec-3`: `MiMo-V2.6-Flash#low`; `qa`: `MiMo-V2.6-Pro#medium`). Coordenador troca manualmente via `/models`.
 - **Cota:** `opencode api get /api/experimental/usage/limits` (rolling 5h = 20% do mensal; weekly = 50%, reset segunda 00:00 UTC).
-- **Manutenção:** ao fim da rodada, `/new` em planejador, pesquisador e executores usados, confirmando a tela limpa; painéis permanecem abertos.
+- **Manutenção:** ao fim da rodada, `/new` em planejador, pesquisador, executores e QA usados, confirmando a tela limpa; painéis permanecem abertos.
 - **Limitação conhecida:** esta variante foi atualizada junto com a skill principal, mas o runtime Gemini não foi validado ao vivo nesta máquina; se o harness não suportar `herdr pane run`/`OPENCODE_CONFIG_CONTENT`, use o helper `herdr-opencode-worker` (se disponível) ou valide os comandos antes de operar.

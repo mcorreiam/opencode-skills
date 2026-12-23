@@ -21,9 +21,9 @@ aguarda ficar idle, dispensa o modal "What's new" e confere a linha
 Opções:
   --pane <ID>        painel Herdr em prompt de shell (obrigatório)
   --name <PAPEL>     nome único do agente no Herdr (obrigatório)
-  --role <papel>     plan | pesq | exec-1 | exec-2 | exec-3
+  --role <papel>     plan | pesq | exec-1 | exec-2 | exec-3 | qa
                      (define modelo, variante, display e agente nomeado)
-  --alt              usa o modelo secundário do papel (pesq/exec-1/exec-2/exec-3)
+  --alt              usa o modelo secundário do papel (pesq/exec-1/exec-2/exec-3/qa)
   --isolate          roda na config isolada do pesquisador (implícito em --role pesq)
   --cwd <dir>        entra no diretório antes de subir o agente (pesq: sandbox por padrão)
   --model <model>    sobrescreve o modelo provider/model
@@ -35,10 +35,11 @@ Opções:
 
 Papéis (principal | secundário):
   plan    opencode-go/kimi-k3.1-pro#high | —                     | agente planejador
-  pesq    opencode-go/mimo-v2.6-pro#medium | opencode-go/minimax-m4#high | agente pesquisador (isolado)
-  exec-1  opencode-go/deepseek-v4.1-flash#low | opencode-go/mimo-v2.6-flash#low | agente exec-1
-  exec-2  opencode-go/glm-5.3-flash#low | opencode-go/mimo-v2.6-pro#medium | agente exec-2
-  exec-3  opencode-go/qwen3.8-flash#low | opencode-go/mimo-v2.6-flash#low | agente exec-3
+  pesq    opencode-go/minimax-m3.1-flash#high | opencode-go/minimax-m3#thinking | agente pesquisador (isolado)
+  exec-1  opencode-go/deepseek-v4.1-flash#high | opencode-go/mimo-v2.6-flash#low | agente exec-1
+  exec-2  openrouter/deepseek/deepseek-v4.1-flash-1214#high | opencode-go/mimo-v2.6-pro#medium | agente exec-2
+  exec-3  opencode-go/qwen3.8-flash#medium | opencode-go/mimo-v2.6-flash#low | agente exec-3
+  qa      opencode-go/deepseek-v4.1-flash#high | opencode-go/mimo-v2.6-pro#medium | agente qa (sob demanda)
 EOF
 }
 
@@ -80,23 +81,27 @@ role_spec() { # role_spec <papel> <alt 0|1> — define R_MODEL R_VARIANT R_DISPL
     plan:1)
       echo "erro: papel plan não tem modelo secundário" >&2; exit 2 ;;
     pesq:0)
-      R_MODEL="opencode-go/mimo-v2.6-pro"; R_VARIANT="medium"; R_DISPLAY="MiMo"; R_AGENT="pesquisador"; R_LABEL="Pesquisador" ;;
+      R_MODEL="opencode-go/minimax-m3.1-flash"; R_VARIANT="high"; R_DISPLAY="MiniMax M3.1 Flash"; R_AGENT="pesquisador"; R_LABEL="Pesquisador" ;;
     pesq:1)
-      R_MODEL="opencode-go/minimax-m4"; R_VARIANT="high"; R_DISPLAY="MiniMax"; R_AGENT="pesquisador"; R_LABEL="Pesquisador" ;;
+      R_MODEL="opencode-go/minimax-m3"; R_VARIANT="thinking"; R_DISPLAY="MiniMax-M3"; R_AGENT="pesquisador"; R_LABEL="Pesquisador" ;;
     exec-1:0)
-      R_MODEL="opencode-go/deepseek-v4.1-flash"; R_VARIANT="low"; R_DISPLAY="DeepSeek"; R_AGENT="exec-1"; R_LABEL="Exec-1" ;;
+      R_MODEL="opencode-go/deepseek-v4.1-flash"; R_VARIANT="high"; R_DISPLAY="DeepSeek"; R_AGENT="exec-1"; R_LABEL="Exec-1" ;;
     exec-1:1)
       R_MODEL="opencode-go/mimo-v2.6-flash"; R_VARIANT="low"; R_DISPLAY="MiMo"; R_AGENT="exec-1"; R_LABEL="Exec-1" ;;
     exec-2:0)
-      R_MODEL="opencode-go/glm-5.3-flash"; R_VARIANT="low"; R_DISPLAY="GLM"; R_AGENT="exec-2"; R_LABEL="Exec-2" ;;
+      R_MODEL="openrouter/deepseek/deepseek-v4.1-flash-1214"; R_VARIANT="high"; R_DISPLAY="DeepSeek"; R_AGENT="exec-2"; R_LABEL="Exec-2" ;;
     exec-2:1)
       R_MODEL="opencode-go/mimo-v2.6-pro"; R_VARIANT="medium"; R_DISPLAY="MiMo"; R_AGENT="exec-2"; R_LABEL="Exec-2" ;;
     exec-3:0)
-      R_MODEL="opencode-go/qwen3.8-flash"; R_VARIANT="low"; R_DISPLAY="Qwen"; R_AGENT="exec-3"; R_LABEL="Exec-3" ;;
+      R_MODEL="opencode-go/qwen3.8-flash"; R_VARIANT="medium"; R_DISPLAY="Qwen"; R_AGENT="exec-3"; R_LABEL="Exec-3" ;;
     exec-3:1)
       R_MODEL="opencode-go/mimo-v2.6-flash"; R_VARIANT="low"; R_DISPLAY="MiMo"; R_AGENT="exec-3"; R_LABEL="Exec-3" ;;
+    qa:0)
+      R_MODEL="opencode-go/deepseek-v4.1-flash"; R_VARIANT="high"; R_DISPLAY="DeepSeek"; R_AGENT="qa"; R_LABEL="QA" ;;
+    qa:1)
+      R_MODEL="opencode-go/mimo-v2.6-pro"; R_VARIANT="medium"; R_DISPLAY="MiMo"; R_AGENT="qa"; R_LABEL="QA" ;;
     *)
-      echo "erro: papel inválido: $role (use plan, pesq, exec-1, exec-2 ou exec-3)" >&2; exit 2 ;;
+      echo "erro: papel inválido: $role (use plan, pesq, exec-1, exec-2, exec-3 ou qa)" >&2; exit 2 ;;
   esac
 }
 

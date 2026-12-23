@@ -11,9 +11,16 @@ esperado pelo loader do OpenCode (`**/SKILL.md`):
 opencode-skills/
 ├── README.md
 ├── OPENCODE_SETUP.md          # guia de instalação do zero do OpenCode
+├── .githooks/pre-commit       # roda verify-skills no commit (core.hooksPath=.githooks)
+├── .github/workflows/verify-skills.yml
+├── scripts/
+│   └── verify-skills.sh       # guardrail: versões, sync com esteira-dev, whitespace
 ├── bin/
 │   ├── herdr-opencode-worker  # sobe worker opencode com modelo/variante fixos
-│   └── orquestrador-doctor    # Passos 0 e 1 da skill orquestrador
+│   ├── orquestrador-doctor    # Passos 0 e 1 da skill orquestrador
+│   ├── herdr-prompt           # envia brief a agente Herdr via arquivo/stdin (sem expansão shell)
+│   ├── herdr-agents           # listagem compacta dos agentes Herdr da aba
+│   └── yt-transcript          # transcript limpo de vídeo YouTube (yt-dlp, legenda auto)
 ├── plugin/
 │   └── see-image.js           # vision bridge para modelos sem visão
 ├── variants/
@@ -33,7 +40,8 @@ opencode-skills/
     │   └── references/template.md
     ├── discovery/
     │   ├── SKILL.md
-    │   └── templates.md
+    │   ├── templates.md
+    │   └── references/visual.md
     ├── esteira-dev/
     │   ├── SKILL.md
     │   └── agents/openai.yaml
@@ -53,13 +61,15 @@ opencode-skills/
     ├── orquestrador/
     │   ├── SKILL.md
     │   ├── DELEGACAO.md
-    │   └── agents/              # perfis V2: orquestrador, planejador, pesquisador, exec-1..3
+    │   ├── QA-PLAYBOOK.md
+    │   └── agents/              # perfis V2: orquestrador, planejador, pesquisador, exec-1..3, qa
     │       ├── orquestrador.md
     │       ├── planejador.md
     │       ├── pesquisador.md
     │       ├── exec-1.md
     │       ├── exec-2.md
-    │       └── exec-3.md
+    │       ├── exec-3.md
+    │       └── qa.md
     ├── recontar-historia-infantil/
     │   ├── SKILL.md
     │   └── references/regras-literatura-infantil.md
@@ -68,28 +78,31 @@ opencode-skills/
     ├── sync-provider-models/
     │   ├── SKILL.md
     │   └── scripts/
-    └── save-setup-instructions/
+    ├── save-setup-instructions/
+    │   └── SKILL.md
+    └── vibetest-server/
         └── SKILL.md
 ```
 
 ## Skills disponíveis
 
-| Skill | Descrição |
-| :--- | :--- |
-| `audit-agent-context` | Audita e diagnostica Prompt Engineering e Context Engineering de agentes de IA cruzando traces reais com o código do loop, tools, schemas e memória multi-turno. |
-| `create-skill` | Cria ou refatora skills enxutas para agentes combinando os princípios de escrita e poda do Matt Pocock (`writing-for-agents`) com validação e empacotamento autônomos. |
-| `discovery` | Conduz o discovery de produto e arquitetura via entrevista implacável (`grill-with-docs`), Navalha de Occam, Deep Modules (`codebase-design`) e `writing-for-agents` para gerar `README.md`, `ARQUITETURA.md` e `AGENTS.md` sincronizados. |
-| `devspec` | Transforma discovery em spec build-ready no padrão `to-spec` (Problem/Solution/Stories/Decisions/Testing/Out-of-scope) + apêndices Telas/Contratos, com seams acordadas e publicação `ready-for-agent`. |
-| `esteira-dev` | Roteia demandas pelo pipeline local `discovery -> devspec -> slices -> implement-spec/implement -> code-review` com gates humanos e higiene de janela (sem executar o trabalho das fases) — v0.2 com Modo de Cadência (`checkpoint-vertical` vs `autonomo-marco`) e Retro de Marco & Replan. |
-| `evolution-api` | Guia da Evolution API para WhatsApp — webhooks, envio de mensagens e diagnóstico (com `references/evolution-api-reference.md`). |
-| `flow-mattpocock` | Conduz demandas pelo pipeline Matt Pocock (classifica, roteia, preserva gates e invariantes). |
-| `gsheets-edit` | Edita Google Sheets via API `USER_ENTERED` — fórmulas, decimais com vírgula, abas, design com filtros, gráficos e estatísticas. |
-| `list-past-sessions` | Lista sessões anteriores do OpenCode em tabela Markdown (ID, nome, datas) — com `scope=current`/`all`. |
-| `orquestrador` | Prepara no Herdr 6 papéis fixos: coordenador (sessão atual, perfil `orquestrador`), planejador (`opencode-go/kimi-k3.1-pro#high`), pesquisador isolado (`opencode-go/mimo-v2.6-pro#medium` | `opencode-go/minimax-m4#high`, em `~/agentes/pesquisador`) e 3 executores especializados (`deepseek-v4.1-flash#low`, `glm-5.3-flash#low`, `qwen3.8-flash#low`) com perfis OpenCode V2 e permissões próprias. Grade 40/60: coordenador+planejador à esquerda, 2x2 à direita (3 executores + pesquisador). Encerra na prontidão; handoff de 5 campos, envelope fechado, escada de escalonamento, troca de modelo no mesmo painel e cota em `DELEGACAO.md`. |
-| `recontar-historia-infantil` | Reconta transcrições literais de histórias inventadas por crianças em histórias infantis com começo, meio e fim, preservando a voz original. |
-| `slices` | Fatia uma spec `devspec` em tickets tracer-bullet verticais com blocking edges, prontos para `implement` com TDD nas seams — v0.3 com guardrails S00 (fronteira do Monolito Modular, trava anti-hardcode de tokens, contrato API executável, subida local + seed), 4 níveis de verificação e `vibetest ux-audit` no fecho da UI. |
-| `sync-provider-models` | Verifica e sincroniza modelos de providers do opencode consultando a API remota `/models` e diff contra o cache local. |
-| `save-setup-instructions` | Grava novas orientações no `OPENCODE_SETUP.md`, criando-o se necessário. |
+| Skill | Versão | Descrição |
+| :--- | :--- | :--- |
+| `audit-agent-context` | — | Audita e diagnostica Prompt Engineering e Context Engineering de agentes de IA cruzando traces reais com o código do loop, tools, schemas e memória multi-turno. |
+| `create-skill` | — | Cria ou refatora skills enxutas para agentes combinando os princípios de escrita e poda do Matt Pocock (`writing-for-agents`) com validação e empacotamento autônomos. |
+| `discovery` | `1.4.0` | Conduz o discovery de produto e arquitetura via entrevista implacável (`grill-with-docs`), Navalha de Occam, Deep Modules (`codebase-design`) e `writing-for-agents` para gerar `README.md`, `ARQUITETURA.md` e `AGENTS.md` sincronizados — v1.4 com direção visual **mockup-first** (entrevista ≤5 perguntas, dois candidatos estruturais por tela, gate humano, mockup final + decisões escritas + viewports; fallback HTML/SVG/wireframe; sem UI = N/A). |
+| `devspec` | `0.5.0` | Transforma discovery em spec build-ready no padrão `to-spec` (Problem/Solution/Stories/Decisions/Testing/Out-of-scope) + apêndices Telas/Contratos, com seams acordadas e publicação `ready-for-agent` — v0.5 referencia mockup final (path + SHA-256) no Apêndice A e compara print × mockup no nível 4. |
+| `esteira-dev` | — | Roteia demandas pelo pipeline local `discovery -> devspec -> slices -> implement-spec/implement -> code-review` com gates humanos e higiene de janela (sem executar o trabalho das fases) — v0.2 com Modo de Cadência (`checkpoint-vertical` vs `autonomo-marco`) e Retro de Marco & Replan. |
+| `evolution-api` | — | Guia da Evolution API para WhatsApp — webhooks, envio de mensagens e diagnóstico (com `references/evolution-api-reference.md`). |
+| `flow-mattpocock` | — | Conduz demandas pelo pipeline Matt Pocock (classifica, roteia, preserva gates e invariantes). |
+| `gsheets-edit` | — | Edita Google Sheets via API `USER_ENTERED` — fórmulas, decimais com vírgula, abas, design com filtros, gráficos e estatísticas. |
+| `list-past-sessions` | — | Lista sessões anteriores do OpenCode em tabela Markdown (ID, nome, datas) — com `scope=current`/`all`. |
+| `orquestrador` | — | Prepara no Herdr 6 papéis fixos: coordenador (sessão atual, perfil `orquestrador`), planejador (`opencode-go/kimi-k3.1-pro#high`), pesquisador isolado (`opencode-go/minimax-m3.1-flash#high` \| `opencode-go/minimax-m3#thinking`, em `~/agentes/pesquisador`) e 3 executores especializados (`deepseek-v4.1-flash#high`, `deepseek-v4.1-flash-1214#high`, `qwen3.8-flash#medium`) com perfis OpenCode V2 e permissões próprias. Grade 40/60: coordenador+planejador à esquerda, 2x2 à direita (3 executores + pesquisador). QA (`qa`, `deepseek-v4.1-flash#high` \| `mimo-v2.6-pro#medium`) sobe **sob demanda** em aba própria para testar entregas com testes do projeto + `vibetest` + `vibetest-server`, sem editar código de produto. Encerra na prontidão; handoff de 5 campos, brief do QA, envelope fechado, escada de escalonamento, troca de modelo no mesmo painel e cota em `DELEGACAO.md`. |
+| `recontar-historia-infantil` | — | Reconta transcrições literais de histórias inventadas por crianças em histórias infantis com começo, meio e fim, preservando a voz original. |
+| `slices` | `0.4.0` | Fatia uma spec `devspec` em tickets tracer-bullet verticais com blocking edges, prontos para `implement` com TDD nas seams — v0.4 com guardrails S00 (fronteira do Monolito Modular, trava anti-hardcode de tokens, contrato API executável, subida local + seed), 4 níveis de verificação e fecho de UI comparando print × mockup final aprovado nos viewports acordados (`vibetest ux-audit` como complemento). |
+| `sync-provider-models` | — | Verifica e sincroniza modelos de providers do opencode consultando a API remota `/models` e diff contra o cache local. |
+| `vibetest-server` | — | Opera o serviço local de auditoria web VibeTest Server (`~/projects/vibetest-server`): subir, rodar auditorias via REST/MCP, consumir relatório/achados, executar caso pontual e promover casos para `.vibetest/suite/`. |
+| `save-setup-instructions` | — | Grava novas orientações no `OPENCODE_SETUP.md`, criando-o se necessário. |
 
 ## Instalação
 
@@ -99,13 +112,7 @@ Copie a pasta da skill para o diretório global de skills do OpenCode:
 cp -r skills/<nome-da-skill> ~/.config/opencode/skills/
 ```
 
-Valide o carregamento:
-
-```bash
-opencode debug skill
-```
-
-Reinicie o OpenCode após instalar ou alterar skills.
+Reinicie o OpenCode após instalar ou alterar skills (nesta versão o CLI não expõe comando para listar skills).
 
 Os scripts de apoio ficam em `bin/` e vão para `~/.local/bin`:
 
@@ -114,6 +121,22 @@ cp -p bin/* ~/.local/bin/
 ```
 
 Symlink (`ln -sfn "$PWD/bin/<script>" ~/.local/bin/<script>`) evita drift entre repo e instalado.
+
+### Verificação automática
+
+`scripts/verify-skills.sh` valida versões de frontmatter × README, teto de linhas do `discovery/SKILL.md`, trailing whitespace, comandos obsoletos, executáveis de `bin/` e sincronização byte a byte com `~/projects/esteira-dev` (quando presente). Rode com `./scripts/verify-skills.sh` (ou `verify-skills` após instalar em `~/.local/bin`). Ative o hook local:
+
+```bash
+git config core.hooksPath .githooks
+```
+
+O CI (`.github/workflows/verify-skills.yml`) roda a checagem intra-repo (`--no-sync`) em push/PR.
+
+### Helpers de execução
+
+- `herdr-prompt <target> <arquivo|-> [opções]` — envia briefs longos sem expansão de shell (preserva crases, `$` e aspas). Use arquivo ou heredoc em vez de colar o texto inline.
+- `herdr-agents` — lista compacta dos agentes da aba atual (`--all` para todas).
+- `yt-transcript <url> [--lang pt-orig] [--out arquivo.txt]` — transcript limpo de YouTube via `yt-dlp --extractor-args youtube:player_client=mweb` + legendas automáticas.
 
 ## Variantes
 

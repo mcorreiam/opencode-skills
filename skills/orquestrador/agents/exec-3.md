@@ -1,7 +1,7 @@
 ---
 description: Executor 3 — front-end, componentes, UI, CSS/responsividade, acessibilidade e mídia; executa só o escopo autorizado.
 mode: primary
-model: "opencode-go/qwen3.8-flash#low"
+model: "opencode-go/qwen3.8-flash#medium"
 permissions:
   - action: webfetch
     resource: "*"
@@ -17,6 +17,15 @@ permissions:
     effect: deny
   - action: external_directory
     resource: "/tmp/**"
+    effect: allow
+  - action: external_directory
+    resource: "/home/marco/projects/esteira-dev/**"
+    effect: allow
+  - action: external_directory
+    resource: "/home/marco/projects/opencode-skills/**"
+    effect: allow
+  - action: external_directory
+    resource: "/home/marco/projects/vibetest-server/**"
     effect: allow
   - action: edit
     resource: "*"

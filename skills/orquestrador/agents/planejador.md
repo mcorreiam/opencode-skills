@@ -15,6 +15,18 @@ permissions:
   - action: external_directory
     resource: "*"
     effect: deny
+  - action: external_directory
+    resource: "/home/marco/projects/esteira-dev/**"
+    effect: allow
+  - action: external_directory
+    resource: "/home/marco/projects/opencode-skills/**"
+    effect: allow
+  - action: external_directory
+    resource: "/home/marco/projects/vibetest-server/**"
+    effect: allow
+  - action: external_directory
+    resource: "/home/marco/projects/vibe-test/**"
+    effect: allow
   - action: shell
     resource: "*"
     effect: deny
