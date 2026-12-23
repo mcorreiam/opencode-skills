@@ -63,7 +63,7 @@ Regras:
   1. **Unit offline na seam:** via Test Double/Fake acordado, 100% offline, cobre regras do `M<n>` e cenários `Given/When/Then` dos invariantes.
   2. **Integração real DB/adapter:** contra banco/adapter reais (bootstrap `db.Open` + migrations), cobre persistência, retries/timeouts e garantias por Porta.
   3. **Contrato de API executável:** schema OpenAPI / JSON Schema / Zod validando request+response REAIS contra o Apêndice B (status, shape, error modes) — resposta fora do contrato reprova.
-  4. **Teste de Tela / E2E:** Playwright / `vibetest` com locators semânticos `getByRole` (proibido seletor CSS frágil como alvo primário), cobrindo os estados do Apêndice A (vazio/loading/erro/fallback) e os critérios A11y do Contrato Visual quando houver UI.
+  4. **Teste de Tela / E2E:** Playwright / `vibetest` com locators semânticos `getByRole` (proibido seletor CSS frágil como alvo primário), cobrindo os estados do Apêndice A (vazio/loading/erro/fallback) e os critérios A11y do Contrato Visual quando houver UI; inclui comparação **print × mockup final aprovado** nos viewports acordados (usar o mockup final do Apêndice A como referência de composição/hierarquia) — divergências são corrigidas ou registram nova aprovação humana.
 
 ## 6. Out of Scope
 
@@ -81,6 +81,7 @@ Para cada tela:
 - **Ações:** ...
 - **Estados:** vazio / loading / erro / fallback Plano B (qual `PORT<n>` serve, o que o celular exibe se a fonte cair).
 - **Contrato Visual & Acessibilidade (condicional — obrigatório quando houver UI `T1..Tn`):**
+  - Mockup final aprovado por `T<n>` (vindo do discovery): path + SHA-256 em `docs/design/mockups/<T-id>/` + viewports de referência (fonte de composição/hierarquia para o nível 4; protocolo no discovery, não repetir aqui).
   - Tokens semânticos em `:root`: `bg`, `card`, `bg-alt`, `text`, `text-muted`, `border`, `border-strong`, `accent`, `accent-hover`, `accent-active`, `on-accent` (sem cor hardcoded fora dos tokens).
   - Contraste AA normal/hover: proibido `hover:opacity-*` em CTA (hover muda para `accent-hover`/`accent-active` sólido); `border-strong` ≥3:1 em inputs/controles (WCAG 1.4.11).
   - Tema explícito: `color-scheme` travado no escopo da UI (claro/escuro declarado, sem modo ambíguo).
@@ -107,5 +108,6 @@ Para cada tela:
 - cortes v1: ...
 - front-back: <topologia acordada front↔back por T<n>/M<n>, quando aplicável>
 - contratos-api: <rotas/schemas do Apêndice B cobertos pelo nível 3, quando aplicável>
+- mockups: <path + SHA-256 do mockup final por T<n> + viewports de referência, quando houver UI>
 - design-system: <tokens/tema/regras A11y do Apêndice A, quando houver UI T1..Tn>
 ```

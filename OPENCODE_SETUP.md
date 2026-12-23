@@ -74,13 +74,7 @@ rm -rf /tmp/opencode-skills
 ```
 
 O nome registrado e `list-past-sessions` (o OpenCode aceita apenas nomes em
-minusculas separados por hifens). Confirme o carregamento:
-
-```bash
-opencode debug skill
-```
-
-O resultado deve conter `list-past-sessions`.
+minusculas separados por hifens). Reinicie o OpenCode e confira `~/.config/opencode/skills/list-past-sessions` (esta versão do CLI não tem comando para listar skills).
 
 ## 4. Playwright
 
@@ -112,13 +106,8 @@ cp -r "/tmp/agent-skills/packages/skills-catalog/skills/(development)/tlc-spec-d
 rm -rf /tmp/agent-skills
 ```
 
-Confirme a instalacao:
-
-```bash
-opencode debug skill
-```
-
-O resultado deve conter `tlc-spec-driven`. Valide os scripts validadores
+Reinicie o OpenCode e confira `~/.config/opencode/skills/tlc-spec-driven`
+(esta versão do CLI não tem comando para listar skills). Valide os scripts validadores
 (dependem de `python3`):
 
 ```bash
@@ -184,13 +173,7 @@ cp -r /tmp/opencode-skills/skills/save-setup-instructions ~/.config/opencode/ski
 rm -rf /tmp/opencode-skills
 ```
 
-Confirme o carregamento:
-
-```bash
-opencode debug skill
-```
-
-O resultado deve conter `save-setup-instructions`.
+Reinicie o OpenCode e confira `~/.config/opencode/skills/save-setup-instructions` (esta versão do CLI não tem comando para listar skills).
 
 ## 8. Skill evolution-api (WhatsApp Evolution API)
 
@@ -203,13 +186,7 @@ cp -r /tmp/opencode-skills/skills/evolution-api ~/.config/opencode/skills/
 rm -rf /tmp/opencode-skills
 ```
 
-Confirme o carregamento:
-
-```bash
-opencode debug skill
-```
-
-O resultado deve conter `evolution-api`. Valide a skill:
+Reinicie o OpenCode e confira `~/.config/opencode/skills/evolution-api` (esta versão do CLI não tem comando para listar skills). Valide a skill:
 
 ```bash
 python3 ~/.config/opencode/skills/skill-architect/scripts/validate_skill.py ~/.config/opencode/skills/evolution-api
@@ -226,13 +203,7 @@ cp -r /tmp/opencode-skills/skills/flow-mattpocock ~/.config/opencode/skills/
 rm -rf /tmp/opencode-skills
 ```
 
-Confirme o carregamento:
-
-```bash
-opencode debug skill
-```
-
-O resultado deve conter `flow-mattpocock`. Para o pipeline completo, instale tambem as skills `triage`, `to-spec`, `to-tickets`, `implement`, `code-review` via `npx skills@latest add mattpocock/skills/<skill>` — ver `skills/flow-mattpocock/SKILL.md` para tabela de URLs.
+Reinicie o OpenCode e confira `~/.config/opencode/skills/flow-mattpocock` (esta versão do CLI não tem comando para listar skills). Para o pipeline completo, instale tambem as skills `triage`, `to-spec`, `to-tickets`, `implement`, `code-review` via `npx skills@latest add mattpocock/skills/<skill>` — ver `skills/flow-mattpocock/SKILL.md` para tabela de URLs.
 
 ## 10. Laboratorio WhatsApp Cloud API (WABA com CNPJ MEI - Robotizeme)
 

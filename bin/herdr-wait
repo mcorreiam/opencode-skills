@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# herdr-wait — espera N agentes Herdr saírem de `working` (substitui loops jq manuais).
+# Saída: 0=todos settled (idle/done), 1=timeout ainda working, 3=algum blocked.
+# Uso: herdr-wait [--timeout <ms>] <nome-ou-pane>...
+set -uo pipefail
+
+TIMEOUT_MS=180000
+TARGETS=()
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --timeout) TIMEOUT_MS="${2:?--timeout requer ms}"; shift 2 ;;
+    --help|-h) echo "Uso: herdr-wait [--timeout <ms>] <nome-ou-pane>..."; exit 0 ;;
+    *) TARGETS+=("$1"); shift ;;
+  esac
+done
+[ ${#TARGETS[@]} -gt 0 ] || { echo "herdr-wait: informe ao menos um agente/painel" >&2; exit 2; }
+
+status_of() {
+  herdr agent list 2>/dev/null | jq -r --arg t "$1" '
+    (.result.agents[] | select((.name // "") == $t or .pane_id == $t) | .agent_status) // "missing"' | head -1
+}
+
+deadline=$(( $(date +%s) * 1000 + TIMEOUT_MS ))
+while :; do
+  all_done=1; blocked=""
+  for t in "${TARGETS[@]}"; do
+    st="$(status_of "$t")"
+    case "$st" in
+      working) all_done=0 ;;
+      blocked) blocked="$blocked $t" ;;
+      missing) blocked="$blocked $t(missing)" ;;
+    esac
+  done
+  if [ -n "$blocked" ]; then printf 'blocked:%s\n' "$blocked"; exit 3; fi
+  if [ "$all_done" = 1 ]; then
+    for t in "${TARGETS[@]}"; do printf '%s=%s\n' "$t" "$(status_of "$t")"; done
+    exit 0
+  fi
+  [ $(( $(date +%s) * 1000 )) -ge "$deadline" ] && { echo "timeout apos ${TIMEOUT_MS}ms (ainda working)"; exit 1; }
+  sleep 5
+done

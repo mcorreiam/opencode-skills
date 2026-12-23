@@ -2,7 +2,7 @@
 
 Use estes moldes para estruturar `README.md`, `ARQUITETURA.md` e `AGENTS.md` com simetria 1:1 por IDs estáveis (`P`/`T`/`M`/`PORT`/`INV`).
 
-> Convenção v1.3: todo Pilar `P<n>`, Tela `T<n>`, Módulo `M<n>`, Porta `PORT<n>` e Invariante `INV<n>` tem ID estável. Referências cruzadas sempre pelo ID. Auditoria checa órfãos por grep. Padrão: **Monolito Modular** (front+back no mesmo repo, isolamento entre `M1..Mn`, topologia front↔back explícita). Com `T1..Tn`, há Direção Visual aprovada (DS herdado ou `DS.html` gerado).
+> Convenção v1.4: todo Pilar `P<n>`, Tela `T<n>`, Módulo `M<n>`, Porta `PORT<n>` e Invariante `INV<n>` tem ID estável. Referências cruzadas sempre pelo ID. Auditoria checa órfãos por grep. Padrão: **Monolito Modular** (front+back no mesmo repo, isolamento entre `M1..Mn`, topologia front↔back explícita). Com `T1..Tn`, há Direção Visual aprovada: mockup final aprovado (path + SHA-256), viewports de referência e decisões escritas (ver `references/visual.md`); sem UI = N/A.
 
 ---
 
@@ -41,7 +41,7 @@ Toda informação exibida responde a uma única pergunta do usuário: **"<Pergun
 - **Decisão Rápida:** ...
 - **Navegação Integrada:** ... (T<n> ↔ PORT<n>)
 - **Linguagem Direta:** ... (termos do GLOSSARY.md)
-- **Direção Visual (condicional, só com T1..Tn):** tokens semânticos + path do DS herdado ou `DS.html` gerado (se N/A, omita esta linha).
+- **Direção Visual (condicional, só com T1..Tn):** tokens semânticos + path do DS herdado/`DS.html` gerado +, por `T<n>`, o **mockup final aprovado** em `docs/design/mockups/<T-id>/` (path + SHA-256), **viewports de referência** e decisões escritas de comportamento, estados, responsividade, animação, tipografia e assets (ver `references/visual.md`). Sem UI = N/A (omita esta linha).
 
 ---
 
@@ -160,6 +160,7 @@ Postgres único ─┬─ PORT1 ... ────────────▶ T1 (
 - P/T/M/PORT/INV: <listas de IDs + nomes>
 - front-back: <A SSR/template único | B SPA/Next via contrato tipado + path dos tipos>
 - design-system: <path do DS herdado | path do DS.html gerado | N/A sem UI>
+- mockups: <path + SHA-256 do mockup final por T<n> | N/A sem UI>
 - tracker: <onde slices vai publicar>
 ```
 
@@ -183,6 +184,7 @@ Guia operacional para agentes no repositório **<Nome do Projeto>**.
 - **Glossário vivo / ADRs:** consulte `GLOSSARY.md` / `docs/adr/` somente para pesquisa.
 - **Referência histórica/homologação (se houver):** consulte `<caminho>` somente para pesquisa.
 - **Direção Visual/tokens (só com UI):** consulte `<path do DS herdado | DS.html gerado>` para tokens semânticos (`:root`) — omita se N/A.
+- **Mockups/contrato visual aprovado (só com UI):** leia `docs/design/mockups/` (mockup final + SHA-256 por `T<n>`, viewports e decisões escritas) — omita se N/A; protocolo em `references/visual.md`.
 
 ## Propósito
 

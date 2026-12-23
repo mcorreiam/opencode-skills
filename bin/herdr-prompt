@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# herdr-prompt — envia um brief a um agente Herdr lendo o texto de arquivo ou stdin.
+# Evita expansão de shell (crases, $, aspas) em prompts longos.
+set -euo pipefail
+
+usage() {
+  cat <<'EOF'
+Uso: herdr-prompt <target> <arquivo|-> [opções do herdr agent prompt]
+
+Exemplos:
+  herdr-prompt t8-exec-1 /tmp/brief-s01.txt
+  cat <<'BRIEF' | herdr-prompt t8-plan -
+  Objetivo: revisar o plano com `backticks` e $sinais preservados.
+  BRIEF
+EOF
+}
+
+if [ $# -lt 2 ] || [ "$1" = "--help" ] || [ "$1" = "-h" ]; then
+  usage
+  [ $# -ge 2 ] || exit 2
+  exit 0
+fi
+
+TARGET="$1"
+SRC="$2"
+shift 2
+
+if [ "$SRC" = "-" ]; then
+  TEXT="$(cat)"
+else
+  [ -f "$SRC" ] || { echo "herdr-prompt: brief não encontrado: $SRC" >&2; exit 1; }
+  TEXT="$(cat "$SRC")"
+fi
+
+if [ -z "${TEXT//[[:space:]]/}" ]; then
+  echo "herdr-prompt: brief vazio" >&2
+  exit 1
+fi
+
+exec herdr agent prompt "$TARGET" "$TEXT" "$@"

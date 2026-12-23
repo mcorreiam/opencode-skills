@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# herdr-agents — lista compacta dos agentes Herdr (opcionalmente filtrada pela aba atual).
+# --contexts: anexa coluna CTX com o contexto lido do rodapé do painel (ex.: 331.8K!(33%));
+# "!" marca >=150K (perto de bloquear o próximo dispatch: /new antes de reusar).
+set -euo pipefail
+
+TAB="${HERDR_TAB_ID:-}"
+CONTEXTS=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --all) TAB=""; shift ;;
+    --contexts) CONTEXTS=1; shift ;;
+    *) shift ;;
+  esac
+done
+
+LIST="$(herdr agent list | jq -r --arg t "$TAB" '
+  .result.agents[]
+  | select($t == "" or .tab_id == $t)
+  | [(.name // "-"), (.pane_id // "-"), (.agent_status // "-"), (.cwd // "-"), (.terminal_title_stripped // "")] | @tsv
+')"
+
+if [ "$CONTEXTS" = 0 ]; then
+  printf '%s\n' "$LIST" | column -t -s $'\t'
+  exit 0
+fi
+
+ctx_of() { # ctx_of <pane_id> -> "331.8K!(33%)" | "57.0K(6%)" | "-"
+  local raw val num unit mult flag
+  raw="$(herdr agent read "$1" --source visible --lines 40 2>/dev/null | grep -oE '[0-9]+(\.[0-9]+)?[KM] \([0-9]+%\)' | tail -1 || true)"
+  [ -n "$raw" ] || { printf '-'; return; }
+  val="${raw%% *}"; num="${val%[KM]}"; unit="${val: -1}"
+  mult=1000; [ "$unit" = "M" ] && mult=1000000
+  flag="$(awk -v n="$num" -v m="$mult" 'BEGIN { print (n*m >= 150000) ? "!" : "" }')"
+  [ -n "$flag" ] && raw="${raw/ /!}"
+  printf '%s' "$raw"
+}
+
+{ printf 'CTX\tNOME\tPANE\tSTATUS\tCWD\tTITULO\n'
+  while IFS=$'\t' read -r name pane status cwd title; do
+    [ -n "$pane" ] || continue
+    printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$(ctx_of "$pane")" "$name" "$pane" "$status" "$cwd" "$title"
+  done <<< "$LIST"
+} | column -t -s $'\t'

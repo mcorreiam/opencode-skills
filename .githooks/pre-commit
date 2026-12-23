@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# pre-commit — roda o guardrail de skills quando o repositório participa do catálogo.
+set -euo pipefail
+if command -v verify-skills >/dev/null 2>&1; then
+  exec verify-skills
+fi
+if [ -x "$HOME/projects/opencode-skills/scripts/verify-skills.sh" ]; then
+  exec "$HOME/projects/opencode-skills/scripts/verify-skills.sh"
+fi
+echo "pre-commit: verify-skills não encontrado; hook ignorado" >&2
