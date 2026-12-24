@@ -23,12 +23,12 @@ Você opera no **painel coordenador** (`$HERDR_PANE_ID`) da aba `$HERDR_TAB_ID`.
 - **Coordenação:** a sessão atual é o coordenador; a skill não cria um 7º painel nem altera o modelo dela.
 - **QA sob demanda:** fica fora da grade fixa e não sobe na prontidão. Quando houver entrega para validar, o coordenador cria `<tN>-qa` numa aba própria (ou reaproveita um `*-qa` vivo) via `herdr-opencode-worker --role qa`; protocolo completo em [`DELEGACAO.md`](DELEGACAO.md), seção “QA sob demanda”.
 - **Pesquisador:** `--role pesq` no helper já isola config (`XDG_CONFIG_HOME` próprio), roda `opencode --standalone`, desativa config de projeto/CLAUDE e entra em `~/agentes/pesquisador` (sem `.git`, sem symlink, sem acesso ao repo).
-- **Prontidão é o fim da skill:** ao concluir o Passo 2, encerre com a tabela de estado. Quando uma nova tarefa chegar nesta aba/conversa, carregue [`DELEGACAO.md`](DELEGACAO.md) e aplique o gate antes de planejar inline: feature nova, decisão arquitetural ou falha estrutural/redesign → planejador (`<tN>-plan`); frente única → executor; dúvida externa → pesquisador. Para planejar, delegar, trocar modelos e usar protocolos, `DELEGACAO.md` é a fonte da verdade.
+- **Prontidão é o fim da skill:** ao concluir o Passo 2, encerre com a tabela de estado. Quando uma nova tarefa chegar nesta aba/conversa, carregue [`DELEGACAO.md`](DELEGACAO.md) e siga o gate de entrada dele; `DELEGACAO.md` é a fonte da verdade para planejar, delegar, validar e trocar modelos.
 - **Por quê:** escrever o brief e delegar são duas verificações da mesma tarefa — uma pelo orquestrador, outra pelo executor; o preparo existe para que isso aconteça com a grade já pronta.
 
 **Divergência** (estado observado fora do alvo em `agent get`/`Build ·`: agente/modelo/variante que não batem, `agent_not_ready`, tela inesperada, painel `ocupado:<bin>` que precise ser fechado, painel `opencode` com trabalho em andamento que será convertido): leia `herdr agent get <papel>` e `herdr agent read <papel> --source visible --lines 40`, relate o que viu e consulte o usuário (`question` quando disponível) antes de agir. Exceção: o estado observado manda sobre o exit code do helper — se o helper falhou mas a tela confirma perfil/modelo/variante e o agente está `idle`, releia a tela uma vez e siga.
 
-A skill `herdr` é a fonte da verdade para sintaxe e semântica dos comandos `herdr` citados aqui.
+**Antes do primeiro comando `herdr`: carregue a skill `herdr`** — fonte da verdade para sintaxe, retorno JSON e semântica. Em especial, `pane split` retorna o novo painel em `.result.pane.pane_id`.
 
 ## Passo 0 — Pré-requisitos
 
@@ -62,14 +62,16 @@ Classificação por painel de `$HERDR_TAB_ID`: `coordenação` (o painel atual),
 **Alvo:** coluna esquerda (`40%`) com o **coordenador** em cima e o **planejador** abaixo; **grade 2x2** à direita (`60%`) com `exec-1` (sup. esq.), `exec-2` (sup. dir.), `exec-3` (inf. esq.) e `pesq` (inf. dir.).
 
 1. **Conciliar painéis:**
-   - Preserve `$HERDR_PANE_ID` e reaproveite painéis na área direita. Um painel faz parte da grade quando está em `shell livre` ou já é `opencode` no moldes abaixo.
-   - Feche painéis `shell livre` excedentes que ultrapassem os 4 quadrantes ou quebrem a grade. Painel `ocupado:<bin>` ou `opencode` com trabalho em andamento que precise sair → **Divergência** (pergunte antes).
+   - Preserve `$HERDR_PANE_ID` e reaproveite painéis na área direita. Um painel faz parte da grade quando está em `shell livre` ou já é `opencode` nos moldes abaixo.
+   - Feche painéis `shell livre` excedentes que ultrapassem os 4 quadrantes ou quebrem a grade com `herdr pane close <pane_id>`. Painel `ocupado:<bin>` ou `opencode` com trabalho em andamento que precise sair → **Divergência** (pergunte antes).
    - Crie os painéis faltantes com `--no-focus` e `--cwd "$PWD"`:
-     1. `herdr pane split --pane "$HERDR_PANE_ID" --direction right --ratio 0.4 --cwd "$PWD" --no-focus` → `p1` (área direita, 60%)
-     2. `herdr pane split --pane "$p1" --direction right --ratio 0.5 --cwd "$PWD" --no-focus` → `p2` (sup. direito)
-     3. `herdr pane split --pane "$p1" --direction down --ratio 0.5 --cwd "$PWD" --no-focus` → `p3` (inf. esquerdo)
-     4. `herdr pane split --pane "$p2" --direction down --ratio 0.5 --cwd "$PWD" --no-focus` → `p4` (inf. direito)
-   - Com painéis parciais na direita, ancore os splits neles para completar os 4 quadrantes (`p1=exec-1`, `p2=exec-2`, `p3=exec-3`, `p4=pesq`).
+     ```bash
+     p1=$(herdr pane split --pane "$HERDR_PANE_ID" --direction right --ratio 0.4 --cwd "$PWD" --no-focus | jq -r '.result.pane.pane_id')
+     p2=$(herdr pane split --pane "$p1" --direction right --ratio 0.5 --cwd "$PWD" --no-focus | jq -r '.result.pane.pane_id')
+     p3=$(herdr pane split --pane "$p1" --direction down --ratio 0.5 --cwd "$PWD" --no-focus | jq -r '.result.pane.pane_id')
+     p4=$(herdr pane split --pane "$p2" --direction down --ratio 0.5 --cwd "$PWD" --no-focus | jq -r '.result.pane.pane_id')
+     ```
+     `p1` = sup. esq. (`exec-1`), `p2` = sup. dir. (`exec-2`), `p3` = inf. esq. (`exec-3`), `p4` = inf. dir. (`pesq`). Se um parse falhar, leia `herdr pane layout` antes de repetir qualquer split — o comando não é idempotente.
 
 2. **Nomes e reutilização:**
    - `<tN>` é o sufixo de `$HERDR_TAB_ID` depois de `:` em minúsculas (`wC:tC` → `tc`; `wC:t6` → `t6`), para respeitar `[a-z][a-z0-9_-]{0,31}`. Nomes: `<tN>-exec-1`, `<tN>-exec-2`, `<tN>-exec-3`, `<tN>-pesq`, `<tN>-plan`. Se ainda estiver vivo, acrescente sufixo numérico até achar livre.
@@ -80,11 +82,11 @@ Classificação por painel de `$HERDR_TAB_ID`: `coordenação` (o painel atual),
 
 3. **Planejador (por último):** com a grade 2x2 pronta, divida o coordenador para baixo — dividir antes quebra a geometria.
    ```bash
-   herdr pane split --pane "$HERDR_PANE_ID" --direction down --ratio 0.5 --cwd "$PWD" --no-focus   # → pplan
-   herdr-opencode-worker --pane <pplan> --name <tN>-plan --role plan --cwd "$PWD"
+   pplan=$(herdr pane split --pane "$HERDR_PANE_ID" --direction down --ratio 0.5 --cwd "$PWD" --no-focus | jq -r '.result.pane.pane_id')
+   herdr-opencode-worker --pane "$pplan" --name <tN>-plan --role plan --cwd "$PWD"
    ```
    Reutilização/conversão como no item 2.
 
-4. **Encerrar:** exiba a tabela do estado final (`executores: 3/3`, `planejador: ok`, `pesquisador: ok`, `sandbox: ok`, `qa: ok (sob demanda)`, modelos/variantes confirmados na tela) e encerre a skill sem perguntar próxima tarefa. Se o usuário trouxer uma nova tarefa nesta mesma aba, leia [`DELEGACAO.md`](DELEGACAO.md) e passe pelo gate (planejador para feature/decisão arquitetural; executor para frente única) antes de qualquer plano inline; entregas a validar seguem a seção “QA sob demanda”.
+4. **Encerrar:** exiba a tabela do estado final (`executores: 3/3`, `planejador: ok`, `pesquisador: ok`, `sandbox: ok`, `qa: ok (sob demanda)`, modelos/variantes confirmados na tela) e encerre a skill sem perguntar próxima tarefa. Se o usuário trouxer uma nova tarefa nesta mesma aba, carregue [`DELEGACAO.md`](DELEGACAO.md) e siga o gate de entrada; entregas a validar seguem a seção “QA sob demanda”.
 
 **Critério de conclusão:** grade 2x2 à direita (`exec-1`, `exec-2`, `exec-3`, `pesq`) + planejador abaixo do coordenador; `executores: 3/3`, `planejador: ok`, `pesquisador: ok`, `sandbox: ok` em `idle`/`done` nos modelos/variantes alvo; QA não sobe na prontidão (capacidade `qa: ok (sob demanda)` confirmada pelo doctor); tabela final emitida.

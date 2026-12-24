@@ -22,7 +22,7 @@ Da mais rápida/estável para a mais custosa; pare assim que a camada escolhida 
 | UI viva (`vibetest`) | fluxo do usuário, formulário, navegação, estados de tela, UX/acessibilidade | skill `vibetest`: `test list --covered`, plano com `assertion` observável, `test run`, `ux-audit` 1920x1080 + 390x844 |
 | Auditoria ampla (`vibetest-server`) | varredura de URL em 6 análises (`functional`, `ux_flow`, `ui_visual`, `accessibility`, `performance`, `security`) | skill `vibetest-server`: REST `/api/audits` ou MCP, ler `findings`/`report.md`, `case_run` para reproduzir |
 
-- Não repita cobertura existente: rode primeiro, leia o resultado, depois decida criar/ajustar caso.
+- Rode primeiro a cobertura existente e leia o resultado; só então decida criar/ajustar caso.
 - Uma mesma falha pode aparecer em camadas diferentes; reporte uma vez com a evidência mais forte, citando IDs correlatos.
 - Teste o que o app controla. Terceiros/CDNs/SSO externo entram por rota mockada ou ambiente de teste; não transforme indisponibilidade externa em bug do app.
 
@@ -82,3 +82,24 @@ Todo relatório de `FAIL` leva: comando exato + exit code; ID do teste/auditoria
 - **FAIL:** falha confirmada na segunda passada + BRT/repro mínimo + evidência + executor sugerido.
 - **BLOQUEADO:** falta oráculo, acesso, credencial/seed, serviço ou autorização; devolva a pergunta exata e o que já foi tentado em uma linha.
 - **Produção/destrutivo:** pare e peça autorização explícita no brief antes de qualquer escrita, mutação, pentest ativo ou promoção que altere ambiente real.
+
+## 9. Revisão de código (`code-review` sob demanda)
+
+Quando o brief pedir revisão de código em vez de validação de comportamento, o QA atua **read-only**: não edita código de produto nem testes; apenas reporta achados ao Orquestrador.
+
+1. **Fixed point:** use o commit/branch/tag do brief; se faltar, pergunte. Confirme que resolve (`git rev-parse <fixed>`) e que o diff não é vazio (`git diff --merge-base <fixed>`, mais `git ls-files --others --exclude-standard`; commits com `git log <fixed>..HEAD --oneline`).
+2. **Spec de origem:** procure no caminho do brief (ou em `docs/`, `specs/`, `.scratch/`). Sem spec, registre "sem spec" e pule o eixo Spec.
+3. **Padrões:** leia os documentos de padrão do repo (`CODING_STANDARDS.md`, `CONTRIBUTING.md` etc.) e aplique o baseline de code smells do Fowler (Refactoring, cap. 3). O padrão documentado do repo sobrescreve o baseline; onde o repo endossa algo que o baseline apontaria, suprima.
+4. **Dois eixos em passadas separadas:** avalie **Standards** (padrões do repo + baseline) e **Spec** (fidelidade à spec/ticket de origem) sem misturar achados de um eixo com o outro.
+5. **Achados acionáveis:** cada um com severidade, `arquivo:linha` e evidência, limitado ao que está na spec ou nos padrões/baseline. A correção é do executor dono.
+
+Retorne curto:
+```text
+Status: PASS | FAIL | BLOQUEADO
+Fixed point: <ref + resumo do diff/commits>
+Spec: <caminho | sem spec>
+Standards: <fontes lidas + achados>
+Spec axis: <aderência/achados ou "sem spec">
+Falhas: <severidade + arquivo:linha + evidência + executor sugerido>
+Arquivos alterados: nenhum
+```
