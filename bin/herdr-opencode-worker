@@ -23,7 +23,7 @@ Opções:
   --name <PAPEL>     nome único do agente no Herdr (obrigatório)
   --role <papel>     plan | pesq | exec-1 | exec-2 | exec-3 | qa
                      (define modelo, variante, display e agente nomeado)
-  --alt              usa o modelo secundário do papel (pesq/exec-1/exec-2/exec-3/qa)
+  --alt              usa o modelo secundário do papel (plan/pesq/exec-1/exec-2/exec-3/qa)
   --isolate          roda na config isolada do pesquisador (implícito em --role pesq)
   --cwd <dir>        entra no diretório antes de subir o agente (pesq: sandbox por padrão)
   --model <model>    sobrescreve o modelo provider/model
@@ -34,7 +34,7 @@ Opções:
   --help, -h         mostra esta ajuda
 
 Papéis (principal | secundário):
-  plan    opencode-go/kimi-k3.1-pro#high | —                     | agente planejador
+  plan    opencode-go/kimi-k3.2-flash#max | opencode-go/kimi-k3.1-pro#max | agente planejador (fallback/escalonamento)
   pesq    opencode-go/minimax-m3.1-flash#high | opencode-go/minimax-m3#thinking | agente pesquisador (isolado)
   exec-1  opencode-go/deepseek-v4.1-flash#high | opencode-go/mimo-v2.6-flash#low | agente exec-1
   exec-2  openrouter/deepseek/deepseek-v4.1-flash-1214#high | opencode-go/mimo-v2.6-pro#medium | agente exec-2
@@ -77,9 +77,9 @@ role_spec() { # role_spec <papel> <alt 0|1> — define R_MODEL R_VARIANT R_DISPL
   local role="$1" alt="$2"
   case "$role:$alt" in
     plan:0)
-      R_MODEL="opencode-go/kimi-k3.1-pro"; R_VARIANT="high"; R_DISPLAY="Kimi"; R_AGENT="planejador"; R_LABEL="Planejador" ;;
+      R_MODEL="opencode-go/kimi-k3.2-flash"; R_VARIANT="max"; R_DISPLAY="Kimi"; R_AGENT="planejador"; R_LABEL="Planejador" ;;
     plan:1)
-      echo "erro: papel plan não tem modelo secundário" >&2; exit 2 ;;
+      R_MODEL="opencode-go/kimi-k3.1-pro"; R_VARIANT="max"; R_DISPLAY="Kimi"; R_AGENT="planejador"; R_LABEL="Planejador" ;;
     pesq:0)
       R_MODEL="opencode-go/minimax-m3.1-flash"; R_VARIANT="high"; R_DISPLAY="MiniMax M3.1 Flash"; R_AGENT="pesquisador"; R_LABEL="Pesquisador" ;;
     pesq:1)

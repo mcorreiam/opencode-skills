@@ -13,7 +13,7 @@ Você opera no **painel coordenador** (`$HERDR_PANE_ID`) da aba `$HERDR_TAB_ID`.
 | Papel | Painel / nome | Perfil OpenCode | Modelo principal | Secundário / troca | cwd |
 |---|---|---|---|---|---|
 | Coordenador | `$HERDR_PANE_ID` (sessão atual) | `orquestrador` | recomendação `opencode-go/muse-ember-1.1#high` | `opencode-go/mimo-v2.6-flash#low` se bloqueio/mídia | repo |
-| Planejador | `<tN>-plan` | `planejador` | `opencode-go/kimi-k3.1-pro#high` | — | repo |
+| Planejador | `<tN>-plan` | `planejador` | `opencode-go/kimi-k3.2-flash#max` | `opencode-go/kimi-k3.1-pro#max` (fallback/escalonamento) | repo |
 | Pesquisador | `<tN>-pesq` | `pesquisador` (isolado) | `opencode-go/minimax-m3.1-flash#high` | `opencode-go/minimax-m3#thinking` | `~/agentes/pesquisador` |
 | Executor 1 | `<tN>-exec-1` | `exec-1` | `opencode-go/deepseek-v4.1-flash#high` | `opencode-go/mimo-v2.6-flash#low` | repo |
 | Executor 2 | `<tN>-exec-2` | `exec-2` | `openrouter/deepseek/deepseek-v4.1-flash-1214#high` | `opencode-go/mimo-v2.6-pro#medium` (segurança) | repo |
@@ -21,6 +21,8 @@ Você opera no **painel coordenador** (`$HERDR_PANE_ID`) da aba `$HERDR_TAB_ID`.
 | QA (sob demanda) | `<tN>-qa` | `qa` | `opencode-go/deepseek-v4.1-flash#high` | `opencode-go/mimo-v2.6-pro#medium` (visual/UX) | repo |
 
 - **Coordenação:** a sessão atual é o coordenador; a skill não cria um 7º painel nem altera o modelo dela.
+- **Fonte dos defaults:** `herdr-opencode-worker --defaults --role <papel>` define modelo/variante de cada worker; o `orquestrador-doctor` confere o alinhamento com os perfis dos agentes. A tabela acima é referência humana.
+- **Modelos do Planejador:** principal `opencode-go/kimi-k3.2-flash#max` (variante `#max` explícita — não deixar cair em `#high`); fallback de escalonamento `opencode-go/kimi-k3.1-pro#max` para decisões arquiteturais/redesign ou quando a primeira spec falhar (`herdr-opencode-worker --role plan --alt`). Decisão de 2026-12-24 apoiada no piloto + cota 9× maior; ampliar o mini-benchmark continua recomendado, e trocas futuras exigem ranking + mini-benchmark interno (`~/.config/opencode/skills/ranking-planejador/MINI-BENCHMARK.md`) registrados.
 - **QA sob demanda:** fica fora da grade fixa e não sobe na prontidão. Quando houver entrega para validar, o coordenador cria `<tN>-qa` numa aba própria (ou reaproveita um `*-qa` vivo) via `herdr-opencode-worker --role qa`; protocolo completo em [`DELEGACAO.md`](DELEGACAO.md), seção “QA sob demanda”.
 - **Pesquisador:** `--role pesq` no helper já isola config (`XDG_CONFIG_HOME` próprio), roda `opencode --standalone`, desativa config de projeto/CLAUDE e entra em `~/agentes/pesquisador` (sem `.git`, sem symlink, sem acesso ao repo).
 - **Prontidão é o fim da skill:** ao concluir o Passo 2, encerre com a tabela de estado. Quando uma nova tarefa chegar nesta aba/conversa, carregue [`DELEGACAO.md`](DELEGACAO.md) e siga o gate de entrada dele; `DELEGACAO.md` é a fonte da verdade para planejar, delegar, validar e trocar modelos.

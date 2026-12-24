@@ -73,7 +73,7 @@ if [ "$HELPER_OK" = 1 ]; then
   for role in plan pesq exec-1 exec-2 exec-3 qa; do
     check_role_model "$role" 0
   done
-  for role in pesq exec-1 exec-2 exec-3 qa; do
+  for role in plan pesq exec-1 exec-2 exec-3 qa; do
     check_role_model "$role" 1
   done
 fi
@@ -120,6 +120,28 @@ for cfg in "$GLOBAL_CONFIG" "$SANDBOX_CONFIG/opencode.jsonc"; do
     fail "override de variantes MiMo-V2.6 ausente em $cfg"
   fi
 done
+
+check_profile_model() { # check_profile_model <role> <profile-file> <label>
+  local role="$1" file="$2" label="$3" out model variant profile_model want
+  [ -f "$file" ] || return 0
+  out=$(herdr-opencode-worker --defaults --role "$role" 2>/dev/null) || return 0
+  read -r model variant <<<"$out"
+  profile_model="$(sed -n "s/^model:[[:space:]]*//p" "$file" | head -1 | sed "s/[\"']//g; s/[[:space:]]*$//")"
+  want="$model#$variant"
+  if [ "$profile_model" = "$want" ]; then
+    ok "perfil $label alinhado ao helper ($want)"
+  else
+    fail "perfil $label model=$profile_model diverge do helper ($want)"
+  fi
+}
+if [ "$HELPER_OK" = 1 ]; then
+  check_profile_model plan "$HOME/.config/opencode/agents/planejador.md" planejador
+  check_profile_model pesq "$SANDBOX_CONFIG/agents/pesquisador.md" pesquisador
+  check_profile_model exec-1 "$HOME/.config/opencode/agents/exec-1.md" exec-1
+  check_profile_model exec-2 "$HOME/.config/opencode/agents/exec-2.md" exec-2
+  check_profile_model exec-3 "$HOME/.config/opencode/agents/exec-3.md" exec-3
+  check_profile_model qa "$HOME/.config/opencode/agents/qa.md" qa
+fi
 
 if [ "$FAIL" -ne 0 ]; then
   exit 1

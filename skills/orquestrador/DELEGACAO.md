@@ -16,10 +16,22 @@ Leitura para a conversa que planeja e delega. A prontidão da grade é feita pel
    - Ideia/decisão ainda aberta → **entreviste o usuário antes** (`grilling`/`question`/`discovery`); o planejador não adivinha.
    - Mudança que cabe em uma janela/contexto e tem seam clara → pule spec/tickets e despache direto ao executor pelo handoff.
    - Feature nova que atravessa mais de uma sessão/contexto, decisão arquitetural ou falha estrutural/redesign → planejador (`<tN>-plan`).
-2. **Brief:** envie o contexto já decidido (objetivo, repo, restrições, `GLOSSARY`/ADRs e seams já acordadas, se houver) via `herdr-prompt <tN>-plan <arquivo|->` (sem `--wait`). O planejador opera em leitura (exceto docs/specs) e registra apenas decisões tomadas.
+2. **Brief:** envie por `herdr-prompt <tN>-plan <arquivo|->` (sem `--wait`) o contexto já decidido, neste template:
+   ```text
+   Objetivo: <resultado verificável em uma frase>
+   Repo/base: <repo, commit/branch/worktree e caminho esperado da feature>
+   Decisões tomadas: <decisões fechadas e origem: brief/repo/GLOSSARY/ADR>
+   Decisões em aberto: <"nenhuma" ou lista; não planeje até resolver com o usuário>
+   GLOSSARY/ADRs: <termos e ADRs aplicáveis>
+   Seams acordadas: <seam(s) confirmada(s) para teste, ou "propor ao Orquestrador">
+   Restrições/NÃO fazer: <escopo proibido, dependências, arquivos intocáveis>
+   Saída esperada: <.scratch/<feature>/spec.md e issues/NN-*.md (ou docs/specs/<slug>.md)>
+   ```
    - **Brief seguro:** escreva o brief em arquivo temporário (`cat > /tmp/brief.txt <<'EOF' ... EOF`) ou stdin (`cat <<'EOF' | herdr-prompt <papel> -`) e envie via `herdr-prompt`. Nunca passe brief com crases/`$`/aspas dentro de aspas duplas de shell: o bash expande crases antes do Herdr receber.
-3. **Spec (`to-spec`):** o planejador sintetiza a spec como **registro de decisão** em `.scratch/<feature>/spec.md` (ou `docs/specs/<slug>.md`), seguindo o template do perfil `planejador` (Problem/Solution/User Stories/Implementation Decisions/Testing Decisions/Out of Scope), com o vocabulário do projeto (`GLOSSARY.md`/ADRs). Ele propõe as seams de teste antes de escrever e aguarda sua confirmação; falta de decisão volta como pergunta objetiva, e dúvida externa vira Envelope Fechado ao pesquisador.
+   - **Decisão não se inventa:** o planejador registra apenas decisões já tomadas; instrução genérica do tipo “decida o mínimo” não autoriza adivinhar. Resolva `Decisões em aberto` com o usuário antes de despachar; falta de decisão depois vira pergunta objetiva do planejador.
+3. **Spec (`to-spec`):** o planejador sintetiza a spec como **registro de decisão** em `.scratch/<feature>/spec.md` (ou `docs/specs/<slug>.md`), seguindo o template do perfil `planejador` (Problem/Solution/User Stories/Implementation Decisions/Testing Decisions/Out of Scope; Further Notes opcional), com o vocabulário do projeto (`GLOSSARY.md`/ADRs). Se as seams já vieram no brief, use-as; se não, o planejador devolve a proposta de seam e aguarda confirmação explícita do Orquestrador — apresente ao usuário e devolva a confirmação antes de liberar a escrita da spec. Dúvida externa vira Envelope Fechado ao pesquisador.
 4. **Tickets (`to-tickets`):** o planejador quebra a spec em `.scratch/<feature>/issues/NN-<slug>.md` (um arquivo por ticket, ordem de dependência), seguindo o método do perfil `planejador`. Checklist de revisão do coordenador:
+   - **Gate estrutural antes do quiz:** rode `python3 ~/.config/opencode/skills/orquestrador/scripts/check_planner_output.py --repo <repo> --feature-dir <dir>`; se `FAIL`, devolva a saída ao planejador e não abra o quiz;
    - **tracer bullet vertical**, demoável/verificável sozinho, dimensionado para uma janela fresca (~150k tokens);
    - `Blocked by` real (blockers primeiro; frontier = tickets com blockers concluídos);
    - `Demo path`, `Seams`, `TDD plan`, `Scope out` e critérios de aceite **falsificáveis já no commit base** (falham antes do trabalho e não dependem de outro ticket);
@@ -28,7 +40,9 @@ Leitura para a conversa que planeja e delega. A prontidão da grade é feita pel
 5. **Quiz antes de despachar:** apresente ao usuário a lista numerada (título / Blocked by / o que entrega / Demo path) e confirme granularidade, edges e merge/split. Despache depois da aprovação explícita.
 6. **Uso:** despache **um ticket por rodada/contexto**, apenas da frontier e com escopos disjuntos; envie o ticket/ponteiro + handoff **verbatim**. Brief ambíguo, pergunta aberta ou descoberta que muda a spec → devolva ao planejador/usuário antes de seguir.
 
-**Critério de conclusão:** spec e tickets aprovados no quiz (ou decisão justificada de ir direto ao executor), com seams acordadas, blocking edges, demo path e critério de aceite falsificável.
+**Critério de conclusão:** gate estrutural PASS + spec e tickets aprovados no quiz (ou decisão justificada de ir direto ao executor), com seams acordadas, blocking edges, demo path e critério de aceite falsificável.
+
+**Modelos do Planejador (2026-12-24):** principal `opencode-go/kimi-k3.2-flash#max` (variante fixada explicitamente; não usar `#high`); fallback de escalonamento `opencode-go/kimi-k3.1-pro#max` para decisões arquiteturais/redesign ou quando a primeira spec falhar (`herdr-opencode-worker --role plan --alt`). Trocas futuras exigem `ranking-planejador` + mini-benchmark interno (`~/.config/opencode/skills/ranking-planejador/MINI-BENCHMARK.md`) registrados.
 
 ## Contrato de Handoff (5 campos + extensão spec/ticket)
 
@@ -146,7 +160,7 @@ Aplique sempre o degrau mais barato capaz de resolver:
 2. **Erro 2:** troca lateral para outro executor de família diferente (ex.: `DeepSeek` ↔ `GLM`, ou revisão rápida com `MiMo-V2.6-Flash`), dentro do mesmo escopo autorizado.
 3. **Revisão de segurança:** em auth, permissões, pagamentos, webhooks, parsing de entrada externa e sanitização/injeção, rodar revisão com `MiMo-V2.6-Pro` no painel `<tN>-exec-2` antes do merge (troca de modelo do painel conforme seção abaixo).
 4. **Dúvida externa:** enviar Envelope Fechado ao pesquisador (`MiniMax M3.1 Flash` primeiro; `MiniMax-M3#thinking` só em decisão crítica ou baixa confiança).
-5. **Falha estrutural ou redesign:** somente aqui acionar o planejador de novo para replanejar a fatia. Em falha visual/UX persistente, alterne o QA para `--role qa --alt` (`MiMo-V2.6-Pro#medium`) antes de escalar.
+5. **Falha estrutural ou redesign:** somente aqui acionar o planejador de novo para replanejar a fatia; para decisão arquitetural/redesign ou falha da primeira spec, use o fallback de escalonamento do Planejador (`herdr-opencode-worker --role plan --alt`, `kimi-k3.1-pro#max`). Em falha visual/UX persistente, alterne o QA para `--role qa --alt` (`MiMo-V2.6-Pro#medium`) antes de escalar.
 
 ## Troca de modelo no mesmo painel e proteção de cota
 
@@ -154,7 +168,7 @@ Aplique sempre o degrau mais barato capaz de resolver:
   ```bash
   herdr-opencode-worker --pane <id> --name <tN>-<papel> --role <papel> [--alt]
   ```
-  `--alt` seleciona o modelo secundário do papel (tabela de alvos em [`SKILL.md`](SKILL.md)): `pesq` = thinking; `exec-2` = revisão de segurança; `qa` = análise visual/UX; `exec-1`/`exec-3` = fallback/mídia.
+  `--alt` seleciona o modelo secundário do papel (tabela de alvos em [`SKILL.md`](SKILL.md)): `plan` = fallback `kimi-k3.1-pro#max`; `pesq` = thinking; `exec-2` = revisão de segurança; `qa` = análise visual/UX; `exec-1`/`exec-3` = fallback/mídia.
 - **Coordenador (sessão atual):** troque manualmente com `/models` no TUI; alvo na tabela de [`SKILL.md`](SKILL.md).
 - **Provedor fora (HTTP 404/`blocked` já na 1ª resposta):** encerre com `/exit`, aguarde o nome sair de `herdr agent list`, suba o helper com `--alt` no mesmo painel/nome e confirme Label·Modelo·variante na tela antes de redespachar; se o `--alt` também falhar, consulte o usuário (cota/indisponibilidade regional) em vez de trocar de CLI por conta própria.
 - **Cota:** consulte `opencode api get /api/experimental/usage/limits` (retorna `go.rolling`, `go.weekly`, `go.monthly` com `percent`/`limited`/`resetsAt`, `budgets` e `usageURL`). Referências: janela de 5h = 20% do mensal; semanal = 50% do mensal, reset segunda 00:00 UTC; `opencode.allowance` é campo da API de inferência, não chave de config.

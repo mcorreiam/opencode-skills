@@ -19,7 +19,7 @@ Você opera no **painel coordenador** (`$HERDR_PANE_ID`) em **escopo local** (`$
 | Papel | Nome Herdr | Perfil OpenCode | Principal | Secundário | cwd |
 |---|---|---|---|---|---|
 | Coordenador | `$HERDR_PANE_ID` (sessão atual) | `orquestrador` | recomendação `opencode-go/muse-ember-1.1#high` | `opencode-go/mimo-v2.6-flash#low` | repo |
-| Planejador | `<tN>-plan` | `planejador` | `opencode-go/kimi-k3.1-pro#high` | — | repo |
+| Planejador | `<tN>-plan` | `planejador` | `opencode-go/kimi-k3.2-flash#max` | `opencode-go/kimi-k3.1-pro#max` (fallback/escalonamento) | repo |
 | Pesquisador | `<tN>-pesq` | `pesquisador` (isolado) | `opencode-go/mimo-v2.6-pro#medium` | `opencode-go/minimax-m4#high` | `~/agentes/pesquisador` |
 | Executor 1 | `<tN>-exec-1` | `exec-1` | `opencode-go/deepseek-v4.1-flash#high` | `opencode-go/mimo-v2.6-flash#low` | repo |
 | Executor 2 | `<tN>-exec-2` | `exec-2` | `opencode-go/glm-5.3-flash#high` | `opencode-go/mimo-v2.6-pro#medium` (segurança) | repo |
@@ -41,7 +41,7 @@ Não instale nada sozinho; se faltar, informe e pare.
 
 1. Dentro do Herdr: `test "${HERDR_ENV:-}" = 1`; `herdr` no `PATH`.
 2. Skill `herdr` instalada (por exemplo `~/.gemini/config/skills/herdr/SKILL.md`).
-3. `opencode` no `PATH` e os modelos do mapa presentes no catálogo: `opencode models` deve conter `opencode-go/kimi-k3.1-pro`, `opencode-go/mimo-v2.6-pro`, `opencode-go/minimax-m4`, `opencode-go/deepseek-v4.1-flash`, `opencode-go/glm-5.3-flash`, `opencode-go/qwen3.8-flash` e `opencode-go/mimo-v2.6-flash`.
+3. `opencode` no `PATH` e os modelos do mapa presentes no catálogo: `opencode models` deve conter `opencode-go/kimi-k3.2-flash`, `opencode-go/kimi-k3.1-pro`, `opencode-go/mimo-v2.6-pro`, `opencode-go/minimax-m4`, `opencode-go/deepseek-v4.1-flash`, `opencode-go/glm-5.3-flash`, `opencode-go/qwen3.8-flash` e `opencode-go/mimo-v2.6-flash`.
 4. Perfis globais em `~/.config/opencode/agents/` (`orquestrador`, `planejador`, `exec-1`, `exec-2`, `exec-3`, `qa`), skills `vibetest` e `vibetest-server` em `~/.config/opencode/skills/`, config isolada + agente `pesquisador` em `~/agentes/pesquisador/.config/opencode/`, e override de `capabilities.reasoning.effort = ["low","medium","high"]` para `mimo-v2.6-pro`/`mimo-v2.6-flash` na config global e na isolada.
 5. Se o helper `herdr-opencode-worker` estiver disponível no PATH, prefira-o para subir os painéis (ele resolve papel/modelo/variante, isola o pesquisador e cicla variante na TUI). Esta variante documenta o caminho sem helper.
 
