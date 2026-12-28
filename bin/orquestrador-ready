@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
-# orquestrador-ready — Passo 2 (caminho feliz) da skill orquestrador:
-# numa aba que contém só o painel coordenador, monta a grade (coord+plan à esquerda,
-# 2x2 à direita), sobe os 5 workers e imprime a tabela final.
-# Aba com outros painéis ou falha do helper => sai não zero e a skill segue o fluxo manual.
+# orquestrador-ready — Passo 2 da skill orquestrador:
+# - aba vazia (só o coordenador): monta a grade (coord+plan à esquerda, 2x2 à
+#   direita), sobe os 5 workers e imprime a tabela final (caminho feliz);
+# - aba já montada no layout 2x2+plano: reconcilia — mantém painel opencode vivo
+#   no papel certo, relança papel ausente (shell livre) no painel do papel,
+#   aplica /new em contexto >=150K e imprime a tabela final.
+# Aba com outros painéis ou layout divergente => sai não zero e a skill segue o fluxo manual.
 set -uo pipefail
 
 die() { printf 'DIVERGENCIA %s\n' "$1" >&2; exit 3; }
@@ -16,12 +19,16 @@ for bin in herdr jq herdr-opencode-worker; do
   command -v "$bin" >/dev/null 2>&1 || err "$bin ausente no PATH"
 done
 
-# 1) Preflight sem mutação: a aba precisa conter só o painel coordenador e os nomes livres.
+# 1) Preflight sem mutação: identifica aba vazia (caminho feliz) ou grade montada (reconcile).
 PANES="$(herdr pane list --workspace "$HERDR_WORKSPACE_ID" \
   | jq -r --arg t "$HERDR_TAB_ID" '.result.panes[] | select(.tab_id==$t) | .pane_id')" || err "falha ao listar painéis"
 COUNT="$(printf '%s\n' "$PANES" | grep -c . || true)"
-if [ "$COUNT" != 1 ] || [ "$PANES" != "$HERDR_PANE_ID" ]; then
-  die "aba $HERDR_TAB_ID tem $COUNT painel(is) e não está vazia; siga o Passo 2 manual da skill"
+if [ "$COUNT" = 1 ] && [ "$PANES" = "$HERDR_PANE_ID" ]; then
+  MODE=happy
+elif [ "$COUNT" = 6 ]; then
+  MODE=reconcile
+else
+  die "aba $HERDR_TAB_ID tem $COUNT painel(is) fora do layout esperado; siga o Passo 2 manual da skill"
 fi
 
 TN="$(printf '%s' "${HERDR_TAB_ID#*:}" | tr '[:upper:]' '[:lower:]')"
@@ -31,73 +38,239 @@ case "$TN" in
 esac
 N_EXEC1="$TN-exec-1"; N_EXEC2="$TN-exec-2"; N_EXEC3="$TN-exec-3"; N_PESQ="$TN-pesq"; N_PLAN="$TN-plan"
 
-LIVE_NAMES="$(herdr agent list 2>/dev/null | jq -r '.result.agents[] | .name // empty' 2>/dev/null || true)"
-for n in "$N_EXEC1" "$N_EXEC2" "$N_EXEC3" "$N_PESQ" "$N_PLAN"; do
-  if printf '%s\n' "$LIVE_NAMES" | grep -qxF "$n"; then
-    die "nome '$n' já está vivo; siga o Passo 2 manual (sufixo numérico)"
-  fi
-done
-
-# 2) Geometria: 2x2 à direita (60%) e depois planejador abaixo do coordenador (40%).
-split_pane() { # split_pane <pane> <direction> <ratio>
-  local out id
-  out="$(herdr pane split --pane "$1" --direction "$2" --ratio "$3" --cwd "$PWD" --no-focus 2>/dev/null)" || return 1
-  id="$(printf '%s' "$out" | jq -r '.result.pane.pane_id // empty' 2>/dev/null)"
-  case "$id" in ?*) printf '%s' "$id" ;; *) return 1 ;; esac
+ROLES="plan exec-1 exec-2 exec-3 pesq"
+role_name_of() {
+  case "$1" in
+    plan) printf '%s' "$N_PLAN" ;;
+    exec-1) printf '%s' "$N_EXEC1" ;;
+    exec-2) printf '%s' "$N_EXEC2" ;;
+    exec-3) printf '%s' "$N_EXEC3" ;;
+    pesq) printf '%s' "$N_PESQ" ;;
+  esac
+}
+role_label_of() {
+  case "$1" in
+    plan) printf 'Planejador' ;;
+    exec-1) printf 'Exec-1' ;;
+    exec-2) printf 'Exec-2' ;;
+    exec-3) printf 'Exec-3' ;;
+    pesq) printf 'Pesquisador' ;;
+  esac
+}
+conf_from_out() {
+  local out="$1" conf
+  conf="${out#*— }"; [ "$conf" != "$out" ] || conf="$out"
+  printf '%s' "$conf"
+}
+status_line_of_pane() { # status_line_of_pane <pane> <label>
+  herdr agent read "$1" --source visible --lines 40 2>/dev/null \
+    | grep -F "$2 ·" | tail -1 | sed -E 's/^[[:space:]┃│]+//' || true
+}
+context_bytes_of() { # context_bytes_of <pane> -> bytes lidos do rodapé (vazio se ausente)
+  local raw val num unit mult
+  raw="$(herdr agent read "$1" --source visible --lines 40 2>/dev/null \
+    | grep -oE '[0-9]+(\.[0-9]+)?[KM] \([0-9]+%\)' | tail -1 || true)"
+  [ -n "$raw" ] || return 0
+  val="${raw%% *}"; num="${val%[KM]}"; unit="${val: -1}"
+  mult=1000; [ "$unit" = "M" ] && mult=1000000
+  awk -v n="$num" -v m="$mult" 'BEGIN { printf "%d", n*m }'
 }
 
-P1="$(split_pane "$HERDR_PANE_ID" right 0.4)" || err "split 1 falhou; leia 'herdr pane layout' antes de repetir (split não é idempotente)"
-P2="$(split_pane "$P1" right 0.5)" || err "split 2 falhou; leia 'herdr pane layout'"
-P3="$(split_pane "$P1" down 0.5)" || err "split 3 falhou; leia 'herdr pane layout'"
-P4="$(split_pane "$P2" down 0.5)" || err "split 4 falhou; leia 'herdr pane layout'"
-PPLAN="$(split_pane "$HERDR_PANE_ID" down 0.5)" || err "split do planejador falhou; leia 'herdr pane layout'"
-
-# 3) Workers em paralelo; cada um confere Label · Modelo · variante na tela.
+declare -A SLOT=() CONF=() ACTION=()
 TMPD="$(mktemp -d)"
 trap 'rm -rf "$TMPD"' EXIT
-pids=() names=()
-launch() { # launch <key> <pane> <name> <role> [cwd]
-  local key="$1" pane="$2" name="$3" role="$4" cwd="${5:-}"
-  if [ -n "$cwd" ]; then
-    herdr-opencode-worker --pane "$pane" --name "$name" --role "$role" --cwd "$cwd" >"$TMPD/$key.out" 2>"$TMPD/$key.err" &
-  else
-    herdr-opencode-worker --pane "$pane" --name "$name" --role "$role" >"$TMPD/$key.out" 2>"$TMPD/$key.err" &
-  fi
-  pids+=("$!"); names+=("$key")
-}
-launch exec-1 "$P1" "$N_EXEC1" exec-1 "$PWD"
-launch exec-2 "$P2" "$N_EXEC2" exec-2 "$PWD"
-launch exec-3 "$P3" "$N_EXEC3" exec-3 "$PWD"
-launch pesq   "$P4" "$N_PESQ"  pesq
-launch plan   "$PPLAN" "$N_PLAN" plan "$PWD"
 
-FAILED=0
-for i in "${!pids[@]}"; do
-  if ! wait "${pids[$i]}"; then
-    FAILED=1
-    printf 'FALHA worker %s:\n' "${names[$i]}" >&2
-    sed 's/^/  /' "$TMPD/${names[$i]}.err" >&2
+if [ "$MODE" = happy ]; then
+  # 1b) Caminho feliz: nomes livres e aba só com o coordenador.
+  LIVE_NAMES="$(herdr agent list 2>/dev/null | jq -r '.result.agents[] | .name // empty' 2>/dev/null || true)"
+  for n in "$N_EXEC1" "$N_EXEC2" "$N_EXEC3" "$N_PESQ" "$N_PLAN"; do
+    if printf '%s\n' "$LIVE_NAMES" | grep -qxF "$n"; then
+      die "nome '$n' já está vivo; siga o Passo 2 manual (sufixo numérico)"
+    fi
+  done
+
+  # 2) Geometria: 2x2 à direita (60%) e depois planejador abaixo do coordenador (40%).
+  split_pane() { # split_pane <pane> <direction> <ratio>
+    local out id
+    out="$(herdr pane split --pane "$1" --direction "$2" --ratio "$3" --cwd "$PWD" --no-focus 2>/dev/null)" || return 1
+    id="$(printf '%s' "$out" | jq -r '.result.pane.pane_id // empty' 2>/dev/null)"
+    case "$id" in ?*) printf '%s' "$id" ;; *) return 1 ;; esac
+  }
+
+  P1="$(split_pane "$HERDR_PANE_ID" right 0.4)" || err "split 1 falhou; leia 'herdr pane layout' antes de repetir (split não é idempotente)"
+  P2="$(split_pane "$P1" right 0.5)" || err "split 2 falhou; leia 'herdr pane layout'"
+  P3="$(split_pane "$P1" down 0.5)" || err "split 3 falhou; leia 'herdr pane layout'"
+  P4="$(split_pane "$P2" down 0.5)" || err "split 4 falhou; leia 'herdr pane layout'"
+  PPLAN="$(split_pane "$HERDR_PANE_ID" down 0.5)" || err "split do planejador falhou; leia 'herdr pane layout'"
+
+  SLOT[exec-1]="$P1"; SLOT[exec-2]="$P2"; SLOT[exec-3]="$P3"; SLOT[pesq]="$P4"; SLOT[plan]="$PPLAN"
+
+  # 3) Workers em paralelo; cada um confere Label · Modelo · variante na tela.
+  pids=() keys=()
+  launch() { # launch <key> <pane> <name> <role> [cwd]
+    local key="$1" pane="$2" name="$3" role="$4" cwd="${5:-}"
+    if [ -n "$cwd" ]; then
+      herdr-opencode-worker --pane "$pane" --name "$name" --role "$role" --cwd "$cwd" >"$TMPD/$key.out" 2>"$TMPD/$key.err" &
+    else
+      herdr-opencode-worker --pane "$pane" --name "$name" --role "$role" >"$TMPD/$key.out" 2>"$TMPD/$key.err" &
+    fi
+    pids+=("$!"); keys+=("$key")
+  }
+  launch exec-1 "$P1" "$N_EXEC1" exec-1 "$PWD"
+  launch exec-2 "$P2" "$N_EXEC2" exec-2 "$PWD"
+  launch exec-3 "$P3" "$N_EXEC3" exec-3 "$PWD"
+  launch pesq   "$P4" "$N_PESQ"  pesq
+  launch plan   "$PPLAN" "$N_PLAN" plan "$PWD"
+
+  FAILED=0
+  for i in "${!pids[@]}"; do
+    if ! wait "${pids[$i]}"; then
+      FAILED=1
+      printf 'FALHA worker %s:\n' "${keys[$i]}" >&2
+      sed 's/^/  /' "$TMPD/${keys[$i]}.err" >&2
+    fi
+  done
+  if [ "$FAILED" != 0 ]; then
+    err "um ou mais workers falharam; siga a seção Divergência da skill (estado parcial na aba)"
   fi
-done
-if [ "$FAILED" != 0 ]; then
-  err "um ou mais workers falharam; siga a seção Divergência da skill (estado parcial na aba)"
+  for key in exec-1 exec-2 exec-3 pesq plan; do
+    CONF[$key]="$(conf_from_out "$(cat "$TMPD/$key.out")")"
+  done
+else
+  # 1c) Reconciliação: mapeia os 6 painéis da grade pelos papéis e pela geometria.
+  SLOT_TSV="$(herdr pane layout --pane "$HERDR_PANE_ID" 2>/dev/null | jq -er --arg tab "$HERDR_TAB_ID" --arg C "$HERDR_PANE_ID" '
+    .result.layout as $L
+    | if ($L.tab_id != $tab) then error("tab divergente") else . end
+    | ($L.panes | map(select(.pane_id == $C))) as $cps
+    | (if ($cps | length) != 1 then error("coordenador fora da aba") else $cps[0] end) as $c
+    | ($L.panes | map(select(.pane_id != $C))) as $others
+    | ($others | map(select(.rect.x == $c.rect.x and .rect.y > $c.rect.y))) as $plans
+    | ($others | map(select((.rect.x == $c.rect.x and .rect.y > $c.rect.y) | not))) as $right
+    | if (($plans | length) != 1
+        or ($right | length) != 4
+        or ([$right[] | select(.rect.x <= ($c.rect.x + 1))] | length) != 0)
+      then error("layout fora do padrao 2x2+plano")
+      else
+        ($right | sort_by(.rect.y + (.rect.height / 2))) as $sr
+        | ($sr[0:2] | sort_by(.rect.x)) as $top
+        | ($sr[2:4] | sort_by(.rect.x)) as $bot
+        | if (($top | length) != 2 or ($bot | length) != 2
+              or $top[0].rect.x == $top[1].rect.x
+              or $bot[0].rect.x == $bot[1].rect.x
+              or ($top[0].rect.y + $top[0].rect.height / 2) >= ($bot[0].rect.y + $bot[0].rect.height / 2))
+          then error("layout fora do padrao 2x2+plano")
+          else
+            "plan\t\($plans[0].pane_id)\nexec-1\t\($top[0].pane_id)\nexec-2\t\($top[1].pane_id)\nexec-3\t\($bot[0].pane_id)\npesq\t\($bot[1].pane_id)"
+          end
+      end
+  ' 2>/dev/null)" || die "layout da aba $HERDR_TAB_ID não é a grade 2x2+plano; siga o Passo 2 manual"
+  while IFS=$'\t' read -r role pane; do
+    [ -n "$role" ] || continue
+    SLOT[$role]="$pane"
+  done <<< "$SLOT_TSV"
+  for role in $ROLES; do
+    [ -n "${SLOT[$role]:-}" ] || die "layout sem painel para $role"
+  done
+
+  AGENTS_JSON="$(herdr agent list 2>/dev/null || true)"
+  agent_on_pane() { # pane -> "name<TAB>agent<TAB>status" | vazio
+    printf '%s' "$AGENTS_JSON" | jq -r --arg p "$1" \
+      '([.result.agents[] | select(.pane_id == $p)][0] // empty) | [(.name // ""), (.agent // ""), (.agent_status // "")] | @tsv' 2>/dev/null
+  }
+  agent_pane_by_name() { # name -> pane_id | vazio
+    printf '%s' "$AGENTS_JSON" | jq -r --arg n "$1" \
+      '([.result.agents[] | select((.name // "") == $n)][0] // empty) | .pane_id // empty' 2>/dev/null
+  }
+
+  for role in $ROLES; do
+    slot="${SLOT[$role]}"; name="$(role_name_of "$role")"; label="$(role_label_of "$role")"
+    info="$(agent_on_pane "$slot")"
+    if [ -n "$info" ]; then
+      IFS=$'\t' read -r aname akind _astatus <<< "$info"
+      [ "$akind" = "opencode" ] || die "painel $slot ($role) ocupado por agente '$akind' (${aname:-sem nome}); não mato trabalho vivo"
+      line="$(status_line_of_pane "$slot" "$label")"
+      if [ "$aname" = "$name" ] || printf '%s\n' "$line" | grep -Fq "$label ·"; then
+        ACTION[$role]=keep
+        if [ -n "$line" ]; then CONF[$role]="mantido: $line"; else CONF[$role]="mantido"; fi
+      else
+        die "painel $slot tem opencode vivo em outro papel (nome='${aname:-—}', tela sem '$label ·'); não mato trabalho vivo"
+      fi
+    else
+      fg="$(herdr pane process-info --pane "$slot" 2>/dev/null \
+        | jq -r '.result.process_info.foreground_processes[0].name // empty' 2>/dev/null || true)"
+      case "$fg" in
+        ""|bash|zsh|fish|sh|dash|ksh) ACTION[$role]=launch ;;
+        *) die "painel $slot ($role) ocupado por processo '$fg' sem agente; não mato trabalho vivo" ;;
+      esac
+      other="$(agent_pane_by_name "$name")"
+      if [ -n "$other" ]; then
+        die "nome '$name' já está vivo no painel $other; siga o Passo 2 manual (sufixo numérico)"
+      fi
+    fi
+  done
+
+  # Relança em paralelo apenas os papéis ausentes (shell livre), no painel do papel.
+  pids=(); keys=()
+  for role in $ROLES; do
+    [ "${ACTION[$role]:-}" = launch ] || continue
+    slot="${SLOT[$role]}"; name="$(role_name_of "$role")"
+    (
+      if [ "$role" = pesq ]; then
+        herdr-opencode-worker --pane "$slot" --name "$name" --role "$role"
+      else
+        herdr-opencode-worker --pane "$slot" --name "$name" --role "$role" --cwd "$PWD"
+      fi
+    ) >"$TMPD/$role.out" 2>"$TMPD/$role.err" &
+    pids+=("$!"); keys+=("$role")
+  done
+  FAILED=0
+  for i in "${!pids[@]}"; do
+    if ! wait "${pids[$i]}"; then
+      FAILED=1
+      printf 'FALHA worker %s:\n' "${keys[$i]}" >&2
+      sed 's/^/  /' "$TMPD/${keys[$i]}.err" >&2
+    fi
+  done
+  if [ "$FAILED" != 0 ]; then
+    err "um ou mais workers falharam na reconciliação; siga a seção Divergência da skill (estado parcial na aba)"
+  fi
+  for role in "${keys[@]}"; do
+    CONF[$role]="$(conf_from_out "$(cat "$TMPD/$role.out")")"
+  done
+
+  # Painéis mantidos com contexto >=150K recebem /new (endereçando por pane_id).
+  for role in $ROLES; do
+    [ "${ACTION[$role]:-}" = keep ] || continue
+    slot="${SLOT[$role]}"; label="$(role_label_of "$role")"
+    ctx="$(context_bytes_of "$slot")"
+    if [ -n "$ctx" ] && [ "$ctx" -ge 150000 ]; then
+      printf 'reconcile: %s [%s] contexto >=150K (%s bytes) -> /new\n' "$(role_name_of "$role")" "$slot" "$ctx" >&2
+      new_out="$(herdr agent prompt "$slot" "/new" 2>&1)" || die "falha ao enviar /new para $slot: $new_out"
+      ok_new=0
+      for _ in $(seq 1 30); do
+        sleep 1
+        ctx2="$(context_bytes_of "$slot")"
+        if [ -z "$ctx2" ] || [ "$ctx2" -lt 150000 ]; then ok_new=1; break; fi
+      done
+      [ "$ok_new" = 1 ] || die "contexto de $slot permaneceu >=150K após /new"
+      line="$(status_line_of_pane "$slot" "$label")"
+      if [ -n "$line" ]; then CONF[$role]="novo contexto: $line"; else CONF[$role]="novo contexto"; fi
+    fi
+  done
+
+  AGENTS_JSON="$(herdr agent list 2>/dev/null || true)"
 fi
 
-# 4) Tabela final: painel, nome, estado, confirmação impressa pelo helper.
+# 4) Tabela final: painel, nome, estado, confirmação impressa pelo helper/tela.
 AGENTS_JSON="$(herdr agent list 2>/dev/null || true)"
 state_of() { printf '%s' "$AGENTS_JSON" | jq -r --arg p "$1" '.result.agents[] | select(.pane_id==$p) | .agent_status' 2>/dev/null | head -1; }
 
 printf '\npane    nome            estado   confirmado\n'
 printf '%-7s %-15s %-8s %s\n' "$HERDR_PANE_ID" "(coordenação)" "$(state_of "$HERDR_PANE_ID")" "-"
-for pair in "plan:$PPLAN" "exec-1:$P1" "exec-2:$P2" "exec-3:$P3" "pesq:$P4"; do
-  key="${pair%%:*}"; pane="${pair#*:}"
-  case "$key" in
-    plan) name="$N_PLAN" ;; exec-1) name="$N_EXEC1" ;; exec-2) name="$N_EXEC2" ;;
-    exec-3) name="$N_EXEC3" ;; pesq) name="$N_PESQ" ;;
-  esac
-  out="$(cat "$TMPD/$key.out")"
-  conf="${out#*— }"; [ "$conf" != "$out" ] || conf="$out"
-  printf '%-7s %-15s %-8s %s\n' "$pane" "$name" "$(state_of "$pane")" "$conf"
+for role in plan exec-1 exec-2 exec-3 pesq; do
+  pane="${SLOT[$role]}"
+  name="$(role_name_of "$role")"
+  printf '%-7s %-15s %-8s %s\n' "$pane" "$name" "$(state_of "$pane")" "${CONF[$role]:-}"
 done
 
 printf '\ngeometria: esquerda (coord+plan) | direita 2x2 (exec-1 sup.esq, exec-2 sup.dir, exec-3 inf.esq, pesq inf.dir)\n'

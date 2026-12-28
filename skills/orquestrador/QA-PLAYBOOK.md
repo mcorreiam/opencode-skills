@@ -22,6 +22,7 @@ Da mais rápida/estável para a mais custosa; pare assim que a camada escolhida 
 | UI viva (`vibetest`) | fluxo do usuário, formulário, navegação, estados de tela, UX/acessibilidade | skill `vibetest`: `test list --covered`, plano com `assertion` observável, `test run`, `ux-audit` 1920x1080 + 390x844 |
 | Auditoria ampla (`vibetest-server`) | varredura de URL em 6 análises (`functional`, `ux_flow`, `ui_visual`, `accessibility`, `performance`, `security`) | skill `vibetest-server`: REST `/api/audits` ou MCP, ler `findings`/`report.md`, `case_run` para reproduzir |
 
+- Reproduzir falha de CI localmente (gate backend): `/home/marco/projects/fretes/scripts/repro-ci-backend.sh` (`--only "tests/... -k expr"` para um teste).
 - Rode primeiro a cobertura existente e leia o resultado; só então decida criar/ajustar caso.
 - Uma mesma falha pode aparecer em camadas diferentes; reporte uma vez com a evidência mais forte, citando IDs correlatos.
 - Teste o que o app controla. Terceiros/CDNs/SSO externo entram por rota mockada ou ambiente de teste; não transforme indisponibilidade externa em bug do app.

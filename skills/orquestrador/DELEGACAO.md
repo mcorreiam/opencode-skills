@@ -111,6 +111,8 @@ Mockup aprovado: <path do final.png + SHA-256 + viewports CSS de referência + p
 
 Nunca despache dois executores em paralelo sobre o mesmo arquivo ou diretório, nem ticket bloqueado. O coordenador não implementa a fatia; o executor executa o plano decidido — ambiguidade ou descoberta que invalide a spec volta ao coordenador/planejador antes de continuar.
 
+Reproduzir falha de CI localmente (gate backend, briefs de executor e QA): `/home/marco/projects/fretes/scripts/repro-ci-backend.sh` (`--only "tests/... -k expr"` para um teste).
+
 ## QA sob demanda (validação)
 
 O QA não faz parte da grade fixa de 6 painéis e não sobe na prontidão. O coordenador o aciona quando há entrega para validar.
