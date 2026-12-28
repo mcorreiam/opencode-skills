@@ -1,0 +1,835 @@
+{
+  "as_of": "2026-12-24",
+  "collected_at": "2026-12-24T12:25:46+00:00",
+  "universe": "opencode-go",
+  "min_context": 200000,
+  "hallucination_percentile": 75,
+  "hallucination_soft_percentile": 50,
+  "min_ifbench": 50,
+  "penalty_ifbench": 60,
+  "penalty_factor": 0.9,
+  "penalty_missing_metric": 0.1,
+  "penalty_missing_gate": 0.15,
+  "min_coverage_top3": 7,
+  "current_default": "opencode-go/muse-ember-1.1#high",
+  "sources": {
+    "catalog": {
+      "source": "opencode api get /api/model",
+      "models": 582
+    },
+    "aa": [
+      {
+        "metric": "aa_lcr",
+        "slug": "artificial-analysis-long-context-reasoning",
+        "url": "https://artificialanalysis.ai/api/evaluations/artificial-analysis-long-context-reasoning/models",
+        "ok": true,
+        "source": "file",
+        "raw_file": "/tmp/opencode/selecao-raw/2026-12-24/artificial-analysis-long-context-reasoning.json",
+        "error": null
+      },
+      {
+        "metric": "frontiercode",
+        "slug": "frontiercode-2-0",
+        "url": "https://artificialanalysis.ai/api/evaluations/frontiercode-2-0/models",
+        "ok": true,
+        "source": "file",
+        "raw_file": "/tmp/opencode/selecao-raw/2026-12-24/frontiercode-2-0.json",
+        "error": null
+      },
+      {
+        "metric": "terminalbench",
+        "slug": "terminalbench-4-1",
+        "url": "https://artificialanalysis.ai/api/evaluations/terminalbench-4-1/models",
+        "ok": true,
+        "source": "file",
+        "raw_file": "/tmp/opencode/selecao-raw/2026-12-24/terminalbench-4-1.json",
+        "error": null
+      },
+      {
+        "metric": "aa_briefcase",
+        "slug": "aa-briefcase",
+        "url": "https://artificialanalysis.ai/api/evaluations/aa-briefcase/models",
+        "ok": true,
+        "source": "file",
+        "raw_file": "/tmp/opencode/selecao-raw/2026-12-24/aa-briefcase.json",
+        "error": null
+      },
+      {
+        "metric": "gdpval",
+        "slug": "gdpval-aa",
+        "url": "https://artificialanalysis.ai/api/evaluations/gdpval-aa/models",
+        "ok": true,
+        "source": "file",
+        "raw_file": "/tmp/opencode/selecao-raw/2026-12-24/gdpval-aa.json",
+        "error": null
+      },
+      {
+        "metric": "hle_diamond",
+        "slug": "hle-diamond",
+        "url": "https://artificialanalysis.ai/api/evaluations/hle-diamond/models",
+        "ok": true,
+        "source": "file",
+        "raw_file": "/tmp/opencode/selecao-raw/2026-12-24/hle-diamond.json",
+        "error": null
+      },
+      {
+        "metric": "omniscience",
+        "slug": "omniscience",
+        "url": "https://artificialanalysis.ai/api/evaluations/omniscience/models",
+        "ok": true,
+        "source": "file",
+        "raw_file": "/tmp/opencode/selecao-raw/2026-12-24/omniscience.json",
+        "error": null
+      },
+      {
+        "metric": "ifbench",
+        "slug": "ifbench",
+        "url": "https://artificialanalysis.ai/api/evaluations/ifbench/models",
+        "ok": true,
+        "source": "file",
+        "raw_file": "/tmp/opencode/selecao-raw/2026-12-24/ifbench.json",
+        "error": null
+      },
+      {
+        "metric": "tau2_bench",
+        "slug": "tau2-bench",
+        "url": "https://artificialanalysis.ai/api/evaluations/tau2-bench/models",
+        "ok": true,
+        "source": "file",
+        "raw_file": "/tmp/opencode/selecao-raw/2026-12-24/tau2-bench.json",
+        "error": null
+      },
+      {
+        "metric": "automationbench",
+        "slug": "automationbench-aa",
+        "url": "https://artificialanalysis.ai/api/evaluations/automationbench-aa/models",
+        "ok": true,
+        "source": "file",
+        "raw_file": "/tmp/opencode/selecao-raw/2026-12-24/automationbench-aa.json",
+        "error": null
+      },
+      {
+        "metric": "livecodebench",
+        "slug": "livecodebench",
+        "url": "https://artificialanalysis.ai/api/evaluations/livecodebench/models",
+        "ok": true,
+        "source": "file",
+        "raw_file": "/tmp/opencode/selecao-raw/2026-12-24/livecodebench.json",
+        "error": null
+      },
+      {
+        "metric": "gpqa_diamond",
+        "slug": "gpqa-diamond",
+        "url": "https://artificialanalysis.ai/api/evaluations/gpqa-diamond/models",
+        "ok": true,
+        "source": "file",
+        "raw_file": "/tmp/opencode/selecao-raw/2026-12-24/gpqa-diamond.json",
+        "error": null
+      }
+    ],
+    "llm_stats": [
+      {
+        "metric": "browsecomp",
+        "slug": "browsecomp",
+        "url": "https://llm-stats.com/benchmarks/browsecomp",
+        "ok": true,
+        "rows": 50,
+        "error": null
+      },
+      {
+        "metric": "simpleqa_verified",
+        "slug": "simpleqa-verified",
+        "url": "https://llm-stats.com/benchmarks/simpleqa-verified",
+        "ok": true,
+        "rows": 7,
+        "error": null
+      },
+      {
+        "metric": "swe_bench_pro",
+        "slug": "swe-bench-pro",
+        "url": "https://llm-stats.com/benchmarks/swe-bench-pro",
+        "ok": true,
+        "rows": 50,
+        "error": null
+      },
+      {
+        "metric": "swe_bench_verified",
+        "slug": "swe-bench-verified",
+        "url": "https://llm-stats.com/benchmarks/swe-bench-verified",
+        "ok": true,
+        "rows": 50,
+        "error": null
+      },
+      {
+        "metric": "webdev_arena",
+        "slug": "webdev-arena",
+        "url": "https://llm-stats.com/benchmarks/webdev-arena",
+        "ok": true,
+        "rows": 8,
+        "error": null
+      },
+      {
+        "metric": "bfcl",
+        "slug": "bfcl",
+        "url": "https://llm-stats.com/benchmarks/bfcl",
+        "ok": true,
+        "rows": 11,
+        "error": null
+      },
+      {
+        "metric": "artifacts_bench",
+        "slug": "artifacts-bench",
+        "url": "https://llm-stats.com/benchmarks/artifacts-bench",
+        "ok": true,
+        "rows": 4,
+        "error": null
+      },
+      {
+        "metric": "osworld",
+        "slug": "osworld",
+        "url": "https://llm-stats.com/benchmarks/osworld",
+        "ok": true,
+        "rows": 21,
+        "error": null
+      },
+      {
+        "metric": "screenspot_pro",
+        "slug": "screenspot-pro",
+        "url": "https://llm-stats.com/benchmarks/screenspot-pro",
+        "ok": true,
+        "rows": 29,
+        "error": null
+      },
+      {
+        "metric": "swt_bench",
+        "slug": "swt-bench",
+        "url": "https://llm-stats.com/benchmarks/swt-bench",
+        "ok": true,
+        "rows": 1,
+        "error": null
+      }
+    ]
+  },
+  "candidates": [
+    {
+      "id": "opencode-go/claude-haiku-5-5#max",
+      "base_id": "opencode-go/claude-haiku-5-5",
+      "name": "Claude Haiku 5.5",
+      "provider": "opencode-go",
+      "context": 432000,
+      "price_in": 0.1,
+      "price_out": 0.5,
+      "available": true,
+      "status": "active",
+      "scores": {
+        "aa_lcr": 82.6667,
+        "frontiercode": 34.9326,
+        "terminalbench": 34.3434,
+        "aa_briefcase": 1567.26,
+        "gdpval": 1631.8,
+        "hle_diamond": 44.8,
+        "omniscience_hallucination": 34.2347,
+        "automationbench": 45.871,
+        "swe_bench_pro": 0.648
+      },
+      "notes": "AA: Claude Haiku 5.5 (max); ext llm-stats: swe_bench_pro"
+    },
+    {
+      "id": "opencode-go/deepseek-v4-pro#max",
+      "base_id": "opencode-go/deepseek-v4-pro",
+      "name": "DeepSeek V4 Pro",
+      "provider": "opencode-go",
+      "context": 1000000,
+      "price_in": 0.66,
+      "price_out": 1.98,
+      "available": true,
+      "status": "active",
+      "scores": {
+        "aa_lcr": 80.3333,
+        "frontiercode": 17.0743,
+        "terminalbench": 14.1414,
+        "aa_briefcase": 1249.98,
+        "gdpval": 1463.19,
+        "hle_diamond": 25.2,
+        "omniscience_hallucination": 94.0998,
+        "automationbench": 52.7194,
+        "gpqa_diamond": 92.8283,
+        "browsecomp": 0.834,
+        "swe_bench_pro": 0.554,
+        "swe_bench_verified": 0.806
+      },
+      "notes": "AA: DeepSeek V4 Pro 0813 (max); ext llm-stats: browsecomp,swe_bench_pro,swe_bench_verified"
+    },
+    {
+      "id": "opencode-go/deepseek-v4.1-flash#max",
+      "base_id": "opencode-go/deepseek-v4.1-flash",
+      "name": "DeepSeek V4.1 Flash 1214",
+      "provider": "opencode-go",
+      "context": 1000000,
+      "price_in": 0.15,
+      "price_out": 0.6,
+      "available": true,
+      "status": "active",
+      "scores": {
+        "frontiercode": 28.4044,
+        "terminalbench": 55.5556,
+        "aa_briefcase": 1632.11,
+        "hle_diamond": 43.8,
+        "omniscience_hallucination": 64.1807,
+        "automationbench": 75.7734,
+        "webdev_arena": 1705.0
+      },
+      "notes": "AA: DeepSeek V4.1 Flash 1214 (max); ext llm-stats: webdev_arena"
+    },
+    {
+      "id": "opencode-go/gemini-4-argon#high",
+      "base_id": "opencode-go/gemini-4-argon",
+      "name": "Gemini 4 Argon",
+      "provider": "opencode-go",
+      "context": 1048576,
+      "price_in": 4,
+      "price_out": 20,
+      "available": true,
+      "status": "active",
+      "scores": {
+        "aa_lcr": 79.6667,
+        "frontiercode": 25.7076,
+        "terminalbench": 58.0808,
+        "aa_briefcase": 1480.47,
+        "gdpval": 1639.81,
+        "hle_diamond": 64.8,
+        "omniscience_hallucination": 4.2553,
+        "automationbench": 76.5646
+      },
+      "notes": "AA: Gemini 4 Argon (high)"
+    },
+    {
+      "id": "opencode-go/glm-5.3#max",
+      "base_id": "opencode-go/glm-5.3",
+      "name": "GLM-5.3",
+      "provider": "opencode-go",
+      "context": 1000000,
+      "price_in": 1.4,
+      "price_out": 4.4,
+      "available": true,
+      "status": "active",
+      "scores": {
+        "aa_lcr": 79.6667,
+        "frontiercode": 21.5871,
+        "terminalbench": 40.9091,
+        "aa_briefcase": 1491.33,
+        "gdpval": 1664.68,
+        "hle_diamond": 23.4,
+        "omniscience_hallucination": 38.867,
+        "gpqa_diamond": 91.7172
+      },
+      "notes": "AA: GLM-5.3 (max)"
+    },
+    {
+      "id": "opencode-go/glm-5.3-flash#max",
+      "base_id": "opencode-go/glm-5.3-flash",
+      "name": "GLM-5.3-Flash",
+      "provider": "opencode-go",
+      "context": 1000000,
+      "price_in": 0.15,
+      "price_out": 0.5,
+      "available": true,
+      "status": "active",
+      "scores": {
+        "aa_lcr": 80.0,
+        "frontiercode": 17.2011,
+        "terminalbench": 32.8283,
+        "aa_briefcase": 1443.47,
+        "gdpval": 1654.53,
+        "hle_diamond": 22.0,
+        "omniscience_hallucination": 38.3473,
+        "automationbench": 53.9867,
+        "gpqa_diamond": 91.2121
+      },
+      "notes": "AA: GLM-5.3-Flash (max)"
+    },
+    {
+      "id": "opencode-go/glm-5.4#max",
+      "base_id": "opencode-go/glm-5.4",
+      "name": "GLM-5.4",
+      "provider": "opencode-go",
+      "context": 1000000,
+      "price_in": 1.4,
+      "price_out": 4.4,
+      "available": true,
+      "status": "active",
+      "scores": {
+        "frontiercode": 28.2369,
+        "terminalbench": 46.4646,
+        "aa_briefcase": 1652.44,
+        "hle_diamond": 49.4,
+        "omniscience_hallucination": 11.9423,
+        "automationbench": 57.5822
+      },
+      "notes": "AA: GLM-5.4 (max)"
+    },
+    {
+      "id": "opencode-go/gpt-5.6-luna#max",
+      "base_id": "opencode-go/gpt-5.6-luna",
+      "name": "GPT-5.6 Luna",
+      "provider": "opencode-go",
+      "context": 400000,
+      "price_in": 0.2,
+      "price_out": 1.2,
+      "available": true,
+      "status": "active",
+      "scores": {
+        "aa_lcr": 83.6667,
+        "frontiercode": 17.5717,
+        "terminalbench": 11.6162,
+        "aa_briefcase": 1335.94,
+        "gdpval": 1476.51,
+        "hle_diamond": 31.4,
+        "omniscience_hallucination": 92.333,
+        "gpqa_diamond": 91.1111,
+        "browsecomp": 0.833,
+        "swe_bench_pro": 0.627
+      },
+      "notes": "AA: GPT-5.6 Luna (max); ext llm-stats: browsecomp,swe_bench_pro"
+    },
+    {
+      "id": "opencode-go/gpt-6-luna#max",
+      "base_id": "opencode-go/gpt-6-luna",
+      "name": "GPT-6 Luna",
+      "provider": "opencode-go",
+      "context": 400000,
+      "price_in": 0.1,
+      "price_out": 0.5,
+      "available": true,
+      "status": "active",
+      "scores": {
+        "aa_lcr": 83.3333,
+        "frontiercode": 25.1748,
+        "terminalbench": 12.6263,
+        "aa_briefcase": 1334.19,
+        "gdpval": 1451.44,
+        "hle_diamond": 31.0,
+        "omniscience_hallucination": 79.3484,
+        "automationbench": 45.8976
+      },
+      "notes": "AA: GPT-6 Luna (max)"
+    },
+    {
+      "id": "opencode-go/grok-4.7#xhigh",
+      "base_id": "opencode-go/grok-4.7",
+      "name": "Grok 4.7",
+      "provider": "opencode-go",
+      "context": 500000,
+      "price_in": 2,
+      "price_out": 6,
+      "available": true,
+      "status": "active",
+      "scores": {
+        "aa_lcr": 76.6667,
+        "frontiercode": 28.8764,
+        "terminalbench": 25.2525,
+        "aa_briefcase": 1629.27,
+        "gdpval": 1722.4,
+        "hle_diamond": 31.0,
+        "omniscience_hallucination": 20.0116,
+        "automationbench": 68.6749
+      },
+      "notes": "AA: Grok 4.7 (xhigh)"
+    },
+    {
+      "id": "opencode-go/hy4#high",
+      "base_id": "opencode-go/hy4",
+      "name": "Hy4",
+      "provider": "opencode-go",
+      "context": 1048576,
+      "price_in": 0.834,
+      "price_out": 2.501,
+      "available": true,
+      "status": "active",
+      "scores": {
+        "frontiercode": 31.2184,
+        "terminalbench": 37.8788,
+        "aa_briefcase": 1440.9,
+        "hle_diamond": 42.8,
+        "omniscience_hallucination": 89.074,
+        "automationbench": 68.9547
+      },
+      "notes": "AA: Tencent Hy4"
+    },
+    {
+      "id": "opencode-go/kimi-k3#max",
+      "base_id": "opencode-go/kimi-k3",
+      "name": "Kimi K3",
+      "provider": "opencode-go",
+      "context": 1048576,
+      "price_in": 3,
+      "price_out": 15,
+      "available": true,
+      "status": "active",
+      "scores": {
+        "aa_lcr": 79.3333,
+        "frontiercode": 10.9,
+        "terminalbench": 12.6263,
+        "aa_briefcase": 983.94,
+        "gdpval": 1141.44,
+        "hle_diamond": 13.0,
+        "omniscience_hallucination": 76.5625,
+        "gpqa_diamond": 84.2424,
+        "browsecomp": 0.912
+      },
+      "notes": "AA: Kimi K3 (low); AA low -> OpenCode #max; ext llm-stats: browsecomp"
+    },
+    {
+      "id": "opencode-go/kimi-k3.1-pro#max",
+      "base_id": "opencode-go/kimi-k3.1-pro",
+      "name": "Kimi K3.1 Pro",
+      "provider": "opencode-go",
+      "context": 1048576,
+      "price_in": 2,
+      "price_out": 10,
+      "available": true,
+      "status": "active",
+      "scores": {
+        "aa_lcr": 86.3333,
+        "frontiercode": 25.4519,
+        "terminalbench": 69.1919,
+        "aa_briefcase": 1662.45,
+        "gdpval": 1856.85,
+        "hle_diamond": 44.8,
+        "omniscience_hallucination": 37.3368,
+        "automationbench": 73.1623,
+        "browsecomp": 0.921
+      },
+      "notes": "AA: Kimi K3.1 Pro (max); ext llm-stats: browsecomp"
+    },
+    {
+      "id": "opencode-go/kimi-k3.2-flash#max",
+      "base_id": "opencode-go/kimi-k3.2-flash",
+      "name": "Kimi K3.2 Flash",
+      "provider": "opencode-go",
+      "context": 1048576,
+      "price_in": 0.3,
+      "price_out": 1.2,
+      "available": true,
+      "status": "active",
+      "scores": {
+        "frontiercode": 30.333,
+        "terminalbench": 58.5859,
+        "aa_briefcase": 1746.6,
+        "hle_diamond": 49.4,
+        "omniscience_hallucination": 30.7892,
+        "automationbench": 75.742
+      },
+      "notes": "AA: Kimi K3.2 Flash (Max)"
+    },
+    {
+      "id": "opencode-go/mimo-v2.6-flash",
+      "base_id": "opencode-go/mimo-v2.6-flash",
+      "name": "MiMo-V2.6-Flash",
+      "provider": "opencode-go",
+      "context": 1048576,
+      "price_in": 0.14,
+      "price_out": 0.28,
+      "available": true,
+      "status": "active",
+      "scores": {
+        "aa_lcr": 74.3333,
+        "frontiercode": 21.6152,
+        "terminalbench": 23.7374,
+        "aa_briefcase": 1486.57,
+        "gdpval": 1625.23,
+        "hle_diamond": 17.4,
+        "omniscience_hallucination": 52.2436,
+        "automationbench": 52.4231
+      },
+      "notes": "AA: MiMo-V2.6-Flash; AA sem variante explícita"
+    },
+    {
+      "id": "opencode-go/mimo-v2.6-pro",
+      "base_id": "opencode-go/mimo-v2.6-pro",
+      "name": "MiMo-V2.6-Pro",
+      "provider": "opencode-go",
+      "context": 1048576,
+      "price_in": 0.435,
+      "price_out": 0.87,
+      "available": true,
+      "status": "active",
+      "scores": {
+        "aa_lcr": 86.3333,
+        "frontiercode": 23.9701,
+        "terminalbench": 35.8586,
+        "aa_briefcase": 1508.16,
+        "gdpval": 1693.03,
+        "hle_diamond": 19.0,
+        "omniscience_hallucination": 60.2249,
+        "automationbench": 56.2015
+      },
+      "notes": "AA: MiMo-V2.6-Pro; AA sem variante explícita"
+    },
+    {
+      "id": "opencode-go/minimax-m3",
+      "base_id": "opencode-go/minimax-m3",
+      "name": "MiniMax-M3",
+      "provider": "opencode-go",
+      "context": 1000000,
+      "price_in": 0.3,
+      "price_out": 1.2,
+      "available": true,
+      "status": "active",
+      "scores": {
+        "aa_lcr": 83.0,
+        "frontiercode": 23.0328,
+        "terminalbench": 2.0202,
+        "aa_briefcase": 1088.36,
+        "gdpval": 1255.68,
+        "hle_diamond": 15.0,
+        "omniscience_hallucination": 91.3543,
+        "ifbench": 82.8571,
+        "tau2_bench": 88.8889,
+        "gpqa_diamond": 92.9293,
+        "browsecomp": 0.835,
+        "swe_bench_pro": 0.59,
+        "swe_bench_verified": 0.805
+      },
+      "notes": "AA: MiniMax-M3; AA sem variante explícita; ext llm-stats: browsecomp,swe_bench_pro,swe_bench_verified"
+    },
+    {
+      "id": "opencode-go/minimax-m3.1-flash#max",
+      "base_id": "opencode-go/minimax-m3.1-flash",
+      "name": "MiniMax M3.1 Flash",
+      "provider": "opencode-go",
+      "context": 1000000,
+      "price_in": 0.15,
+      "price_out": 0.6,
+      "available": true,
+      "status": "active",
+      "scores": {
+        "aa_lcr": 79.6667,
+        "frontiercode": 20.8218,
+        "terminalbench": 25.7576,
+        "aa_briefcase": 1470.5,
+        "gdpval": 1479.88,
+        "hle_diamond": 34.6,
+        "omniscience_hallucination": 93.6893,
+        "automationbench": 67.334
+      },
+      "notes": "AA: MiniMax-M3.1-Flash"
+    },
+    {
+      "id": "opencode-go/minimax-m4#max",
+      "base_id": "opencode-go/minimax-m4",
+      "name": "MiniMax M4",
+      "provider": "opencode-go",
+      "context": 1000000,
+      "price_in": 0.8,
+      "price_out": 3.1,
+      "available": true,
+      "status": "active",
+      "scores": {
+        "frontiercode": 32.9196,
+        "terminalbench": 58.5859,
+        "aa_briefcase": 1623.23,
+        "hle_diamond": 52.2,
+        "omniscience_hallucination": 41.6149,
+        "automationbench": 71.4262,
+        "webdev_arena": 1725.0
+      },
+      "notes": "AA: MiniMax-M4 (max); ext llm-stats: webdev_arena"
+    },
+    {
+      "id": "opencode-go/muse-ember-1.1#max",
+      "base_id": "opencode-go/muse-ember-1.1",
+      "name": "Muse Ember 1.1",
+      "provider": "opencode-go",
+      "context": 1048576,
+      "price_in": 0.07,
+      "price_out": 0.35,
+      "available": true,
+      "status": "active",
+      "scores": {
+        "frontiercode": 29.7313,
+        "terminalbench": 54.0404,
+        "aa_briefcase": 1568.42,
+        "hle_diamond": 41.8,
+        "omniscience_hallucination": 24.167,
+        "automationbench": 61.4436
+      },
+      "notes": "AA: Muse Ember 1.1 (max)"
+    },
+    {
+      "id": "opencode-go/qwen3.7-plus",
+      "base_id": "opencode-go/qwen3.7-plus",
+      "name": "Qwen3.7 Plus",
+      "provider": "opencode-go",
+      "context": 1000000,
+      "price_in": 0.4,
+      "price_out": 1.6,
+      "available": true,
+      "status": "active",
+      "scores": {
+        "aa_lcr": 73.0,
+        "terminalbench": 1.0101,
+        "aa_briefcase": 913.75,
+        "gdpval": 779.75,
+        "hle_diamond": 18.0,
+        "ifbench": 77.9592,
+        "tau2_bench": 92.9825,
+        "gpqa_diamond": 90.0,
+        "swe_bench_pro": 0.576,
+        "swe_bench_verified": 0.777,
+        "screenspot_pro": 0.79
+      },
+      "notes": "AA: Qwen3.7 Plus; AA sem variante explícita; ext llm-stats: screenspot_pro,swe_bench_pro,swe_bench_verified"
+    },
+    {
+      "id": "opencode-go/qwen3.8-flash",
+      "base_id": "opencode-go/qwen3.8-flash",
+      "name": "Qwen3.8 Flash",
+      "provider": "opencode-go",
+      "context": 1000000,
+      "price_in": 0.15,
+      "price_out": 0.47,
+      "available": true,
+      "status": "active",
+      "scores": {
+        "aa_lcr": 79.6667,
+        "frontiercode": 27.1362,
+        "terminalbench": 24.2424,
+        "aa_briefcase": 1560.49,
+        "gdpval": 1642.19,
+        "hle_diamond": 23.4,
+        "omniscience_hallucination": 46.7742,
+        "automationbench": 54.8472,
+        "gpqa_diamond": 92.3232,
+        "swe_bench_pro": 0.625
+      },
+      "notes": "AA: Qwen3.8-Flash-Next; match incerto; AA sem variante explícita; ext llm-stats: swe_bench_pro"
+    },
+    {
+      "id": "opencode-go/qwen3.8-max#xhigh",
+      "base_id": "opencode-go/qwen3.8-max",
+      "name": "Qwen3.8 Max",
+      "provider": "opencode-go",
+      "context": 1000000,
+      "price_in": 2,
+      "price_out": 6,
+      "available": true,
+      "status": "active",
+      "scores": {
+        "aa_lcr": 80.3333,
+        "frontiercode": 23.6341,
+        "terminalbench": 38.8889,
+        "aa_briefcase": 1592.21,
+        "gdpval": 1680.07,
+        "hle_diamond": 33.6,
+        "omniscience_hallucination": 27.0577,
+        "gpqa_diamond": 92.8283,
+        "swe_bench_pro": 0.677,
+        "screenspot_pro": 0.845
+      },
+      "notes": "AA: Qwen3.8 Max (0902); ext llm-stats: screenspot_pro,swe_bench_pro"
+    },
+    {
+      "id": "opencode-go/qwen4-max#xhigh",
+      "base_id": "opencode-go/qwen4-max",
+      "name": "Qwen4 Max",
+      "provider": "opencode-go",
+      "context": 1000000,
+      "price_in": 1.5,
+      "price_out": 4.5,
+      "available": true,
+      "status": "active",
+      "scores": {
+        "frontiercode": 26.4535,
+        "terminalbench": 49.4949,
+        "aa_briefcase": 1676.23,
+        "gdpval": 1815.13,
+        "hle_diamond": 52.4,
+        "omniscience_hallucination": 28.4192,
+        "automationbench": 73.6292,
+        "webdev_arena": 1750.0
+      },
+      "notes": "AA: Qwen4 Max; ext llm-stats: webdev_arena"
+    },
+    {
+      "id": "opencode-go/step-5",
+      "base_id": "opencode-go/step-5",
+      "name": "Step 5",
+      "provider": "opencode-go",
+      "context": 1000000,
+      "price_in": 1,
+      "price_out": 2.7,
+      "available": true,
+      "status": "active",
+      "scores": {
+        "frontiercode": 25.0502,
+        "terminalbench": 45.4545,
+        "aa_briefcase": 1472.77,
+        "hle_diamond": 48.8,
+        "omniscience_hallucination": 36.0963,
+        "automationbench": 63.2625
+      },
+      "notes": "AA: Step 5; AA sem variante explícita"
+    },
+    {
+      "id": "opencode-go/subq-savant-1.5#max",
+      "base_id": "opencode-go/subq-savant-1.5",
+      "name": "SubQ Savant 1.5",
+      "provider": "opencode-go",
+      "context": 4194304,
+      "price_in": 0.1,
+      "price_out": 0.5,
+      "available": true,
+      "status": "beta",
+      "scores": {
+        "frontiercode": 31.9398,
+        "terminalbench": 46.9697,
+        "aa_briefcase": 1605.36,
+        "hle_diamond": 43.4,
+        "omniscience_hallucination": 63.7521,
+        "automationbench": 76.0521
+      },
+      "notes": "AA: SubQ Savant 1.5; status beta"
+    }
+  ],
+  "unmatched": [
+    {
+      "id": "opencode-go/subq-savant-1.4",
+      "name": "SubQ Savant 1.4",
+      "reason": "sem release correspondente no Artificial Analysis"
+    },
+    {
+      "id": "opencode-go/beam-contributor",
+      "name": "Beam Contributor",
+      "reason": "sem release correspondente no Artificial Analysis"
+    },
+    {
+      "id": "opencode-go/hy4-flash",
+      "name": "Hy4.1 flash",
+      "reason": "sem release correspondente no Artificial Analysis"
+    },
+    {
+      "id": "opencode-go/longcat-2.5",
+      "name": "LongCat-2.5",
+      "reason": "sem release correspondente no Artificial Analysis"
+    }
+  ],
+  "skipped": [
+    {
+      "id": "opencode-go/glm-5.3-fast",
+      "reason": "variante duplicada/free/fast"
+    },
+    {
+      "id": "opencode-go/kimi-k3.1-pro-fast",
+      "reason": "variante duplicada/free/fast"
+    },
+    {
+      "id": "opencode-go/deepseek-v4.1-flash-fast",
+      "reason": "variante duplicada/free/fast"
+    },
+    {
+      "id": "opencode-go/iceman-contributor-free",
+      "reason": "variante duplicada/free/fast"
+    }
+  ]
+}

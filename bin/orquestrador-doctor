@@ -141,6 +141,31 @@ if [ "$HELPER_OK" = 1 ]; then
   check_profile_model exec-2 "$HOME/.config/opencode/agents/exec-2.md" exec-2
   check_profile_model exec-3 "$HOME/.config/opencode/agents/exec-3.md" exec-3
   check_profile_model qa "$HOME/.config/opencode/agents/qa.md" qa
+
+  # Allowlist de MCP por papel (evita 9 MCPs locais duplicados por worker standalone)
+  for role in plan pesq exec-1 exec-2 exec-3 qa; do
+    cfg=$(herdr-opencode-worker --print-config-json --role "$role" 2>/dev/null) || { fail "helper --print-config-json role $role falhou"; continue; }
+    case "$role" in
+      plan)
+        ok_expr='((.mcp // {}) | length) >= 12 and ((.mcp // {}) | to_entries | all(.value.enabled == false))'
+        ;;
+      exec-1|exec-2|exec-3)
+        ok_expr='(.mcp.context7.enabled // true) == true and .mcp["whatsapp-business"].enabled == false and .mcp.gmail.enabled == false and .mcp.paper.enabled == false and .mcp.stitch.enabled == false'
+        ;;
+      qa)
+        ok_expr='(.mcp.playwright.enabled // true) == true and (.mcp.context7.enabled // true) == true and .mcp["whatsapp-business"].enabled == false and .mcp.gmail.enabled == false'
+        ;;
+      pesq)
+        # pesq usa sandbox isolada; CONFIG_JSON não precisa de mcp
+        ok_expr='(.mcp // {}) | length == 0'
+        ;;
+    esac
+    if [ "$(jq -r "$ok_expr" <<<"$cfg" 2>/dev/null)" = "true" ]; then
+      ok "MCP allowlist role $role"
+    else
+      fail "MCP allowlist role $role divergente em --print-config-json"
+    fi
+  done
 fi
 
 if [ "$FAIL" -ne 0 ]; then

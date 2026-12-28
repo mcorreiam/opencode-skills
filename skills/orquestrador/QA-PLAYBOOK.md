@@ -47,6 +47,11 @@ Para cada comportamento alterado, cubra o que se aplica (não preencha tabela po
 - **Isolamento:** cada caso começa em contexto limpo (storage/cookies/dados próprios); autenticação compartilhada só via storage state do projeto.
 - **Evidência viva:** capture screenshot no momento da falha, URL atual, texto/estado do elemento, erros de console e requisições falhas.
 - **UX audit:** rode desktop e mobile; “first fold” precisa explicar a proposta sem jargão interno/porta/DB, CTA principal não pode cair em login silencioso e não pode haver overflow horizontal em 390px.
+- **Comparação `print × mockup` (quando o brief trouxer `Mockup aprovado`):**
+  - Capture screenshot da tela implementada nos **viewports CSS de referência** do brief (ex.: `1440x900` e/ou `390x844`) usando Playwright/`vibetest` com espera por condição (sem `sleep` fixo), cobrindo também os estados exigidos no `contrato.md`/spec quando o brief pedir (vazio, loading, erro etc.).
+  - Abra **os dois** com `read` (ou `see_image` se o seu modelo não tiver visão): o `final.png` do brief (fonte aprovada — se o SHA-256 do arquivo em disco divergir do informado no brief/handoff, reporte como referência `stale`/divergente ao Orquestrador em vez de escolher um) e o print capturado.
+  - Compare **composição, hierarquia, presença/ausência de blocos e CTA principal, proporção/posicionamento relativo, densidade e estados** — **não** faça pixel-diff rígido como oráculo único (renderização de fonte/ícone e antialiasing variam, e o PNG do Stitch pode estar em escala 2x).
+  - Divergência relevante sem mudança de escopo aprovada no brief → achado visual reproduzível com paths dos dois PNGs, esperado × obtido e executor sugerido (`exec-3` por padrão); se a divergência foi decidida e aprovada pelo usuário depois do mockup, ela só deixa de ser falha com nova aprovação registrada (referência atualizada com novo SHA-256).
 - **Sessão quebrada:** se todos os casos falham em cascata a partir da home/login, confirme primeiro se o login/seed funcionou; falha de sessão é `TEST_FAIL`/ambiente até prova em contrário.
 
 ## 5. Flaky, TEST_FAIL e APP_FAIL
@@ -70,8 +75,8 @@ Para todo `APP_FAIL` que toca código testável, entregue o menor teste que **fa
 ## 7. Severidade e pacote de evidência
 
 - **blocker:** perda/corrupção de dados, falha de auth/permissão/pagamento, fluxo principal impossível.
-- **major:** funcionalidade quebrada ou resultado errado sem contorno razoável; erro 5xx recorrente; regressão de contrato.
-- **minor:** validação/estado vazio/UX/visual/acessibilidade/performance degradada com contorno.
+- **major:** funcionalidade quebrada ou resultado errado sem contorno razoável; erro 5xx recorrente; regressão de contrato; divergência do mockup aprovado que quebra a hierarquia/decisão principal da tela, oculta CTA/conteúdo essencial ou omite estado obrigatório.
+- **minor:** validação/estado vazio/UX/visual/acessibilidade/performance degradada com contorno; diferença cosmética visual em relação ao mockup que não altera hierarquia nem fluxo.
 - **info:** observação ou risco potencial sem falha observável.
 
 Todo relatório de `FAIL` leva: comando exato + exit code; ID do teste/auditoria/finding; **esperado × obtido**; passos mínimos; `arquivo:linha`; log/HTTP/console relevante; caminho de screenshot/trace quando houver; executor sugerido e se é `APP_FAIL`/`FLAKY`. Redija segredos (`VIBETEST_TOKEN`, `OPENROUTER_API_KEY`, Authorization, cookies, senhas) e PII antes de anexar qualquer saída.

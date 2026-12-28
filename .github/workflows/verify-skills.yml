@@ -10,4 +10,4 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Guardrail das skills
-        run: ./scripts/verify-skills.sh --no-sync
+        run: ./scripts/verify-skills.sh --no-sync --strict

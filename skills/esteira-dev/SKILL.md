@@ -33,7 +33,7 @@ Done when: exactly one stage named with its entry pointer (paths + `source_sha` 
 
 ## Step 2 — Route exactly one phase via the Skill tool
 
-Invoke only the phase from Step 1 through the Skill tool, passing the handoff pointer unchanged (paths + `source_sha`, never pasted content), and stop at its boundary: `discovery` settles open product/architecture questions (brownfield findings and `prototype-needed` items stay inside its gate); `devspec` requires seams agreed in writing before writing; `slices` requires the user quiz plus the Anti-Stub gate (`PROD / STUB / AUSENTE`) before publishing. Never run two phases in one turn and never paste a phase's internal checklist into this router.
+Invoke only the phase from Step 1 through the Skill tool, passing the handoff pointer unchanged (paths + `source_sha`, never pasted content), and stop at its boundary: `discovery` settles open product/architecture questions (brownfield findings, `prototype-needed` items and visual mockup approval stay inside its gate); `devspec` requires seams agreed in writing before writing; `slices` requires the user quiz plus the Anti-Stub gate (`PROD / STUB / AUSENTE`) before publishing. Never run two phases in one turn and never paste a phase's internal checklist into this router.
 
 Done when: one phase invoked with its pointer, its own gate reached, no second phase started.
 

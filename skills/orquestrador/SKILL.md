@@ -25,6 +25,7 @@ Você opera no **painel coordenador** (`$HERDR_PANE_ID`) da aba `$HERDR_TAB_ID`.
 - **Modelos do Planejador:** principal `opencode-go/kimi-k3.2-flash#max` (variante `#max` explícita — não deixar cair em `#high`); fallback de escalonamento `opencode-go/kimi-k3.1-pro#max` para decisões arquiteturais/redesign ou quando a primeira spec falhar (`herdr-opencode-worker --role plan --alt`). Decisão de 2026-12-24 apoiada no piloto + cota 9× maior; ampliar o mini-benchmark continua recomendado, e trocas futuras exigem ranking + mini-benchmark interno (`~/.config/opencode/skills/ranking-planejador/MINI-BENCHMARK.md`) registrados.
 - **QA sob demanda:** fica fora da grade fixa e não sobe na prontidão. Quando houver entrega para validar, o coordenador cria `<tN>-qa` numa aba própria (ou reaproveita um `*-qa` vivo) via `herdr-opencode-worker --role qa`; protocolo completo em [`DELEGACAO.md`](DELEGACAO.md), seção “QA sob demanda”.
 - **Pesquisador:** `--role pesq` no helper já isola config (`XDG_CONFIG_HOME` próprio), roda `opencode --standalone`, desativa config de projeto/CLAUDE e entra em `~/agentes/pesquisador` (sem `.git`, sem symlink, sem acesso ao repo).
+- **MCP por papel nos workers (só workers iniciados/reiniciados):** `herdr-opencode-worker` injeta `mcp.<nome>.enabled=false` em `OPENCODE_CONFIG_CONTENT` para não subir os 12 MCPs globais em cada `opencode --standalone` (`plan`: nenhum MCP; `exec-1..3`: só `context7`; `qa`: `context7` + `playwright`). Mockups no `exec-3` usam `stitch_mockup.py` via shell, não MCP `stitch`/`paper`.
 - **Prontidão é o fim da skill:** ao concluir o Passo 2, encerre com a tabela de estado. Quando uma nova tarefa chegar nesta aba/conversa, carregue [`DELEGACAO.md`](DELEGACAO.md) e siga o gate de entrada dele; `DELEGACAO.md` é a fonte da verdade para planejar, delegar, validar e trocar modelos.
 - **Por quê:** escrever o brief e delegar são duas verificações da mesma tarefa — uma pelo orquestrador, outra pelo executor; o preparo existe para que isso aconteça com a grade já pronta.
 
@@ -63,6 +64,8 @@ Classificação por painel de `$HERDR_TAB_ID`: `coordenação` (o painel atual),
 
 **Alvo:** coluna esquerda (`40%`) com o **coordenador** em cima e o **planejador** abaixo; **grade 2x2** à direita (`60%`) com `exec-1` (sup. esq.), `exec-2` (sup. dir.), `exec-3` (inf. esq.) e `pesq` (inf. dir.).
 
+**Caminho feliz (aba só com o coordenador):** rode **`orquestrador-ready`** — ele cria a grade, sobe os 5 workers e imprime a tabela final. Saída não zero (`DIVERGENCIA ...`: aba não vazia, nome vivo ou falha do helper) → siga os itens 1–3 manuais abaixo. Qualquer **Divergência** continua exigindo o usuário antes de agir.
+
 1. **Conciliar painéis:**
    - Preserve `$HERDR_PANE_ID` e reaproveite painéis na área direita. Um painel faz parte da grade quando está em `shell livre` ou já é `opencode` nos moldes abaixo.
    - Feche painéis `shell livre` excedentes que ultrapassem os 4 quadrantes ou quebrem a grade com `herdr pane close <pane_id>`. Painel `ocupado:<bin>` ou `opencode` com trabalho em andamento que precise sair → **Divergência** (pergunte antes).
@@ -76,11 +79,11 @@ Classificação por painel de `$HERDR_TAB_ID`: `coordenação` (o painel atual),
      `p1` = sup. esq. (`exec-1`), `p2` = sup. dir. (`exec-2`), `p3` = inf. esq. (`exec-3`), `p4` = inf. dir. (`pesq`). Se um parse falhar, leia `herdr pane layout` antes de repetir qualquer split — o comando não é idempotente.
 
 2. **Nomes e reutilização:**
-   - `<tN>` é o sufixo de `$HERDR_TAB_ID` depois de `:` em minúsculas (`wC:tC` → `tc`; `wC:t6` → `t6`), para respeitar `[a-z][a-z0-9_-]{0,31}`. Nomes: `<tN>-exec-1`, `<tN>-exec-2`, `<tN>-exec-3`, `<tN>-pesq`, `<tN>-plan`. Se ainda estiver vivo, acrescente sufixo numérico até achar livre.
+   - `<tN>` é o sufixo de `$HERDR_TAB_ID` depois de `:` em minúsculas (`wC:tC` → `tc`; `wC:t6` → `t6`), para respeitar `[a-z][a-z0-9_-]{0,31}`. Nomes: `<tN>-exec-1`, `<tN>-exec-2`, `<tN>-exec-3`, `<tN>-pesq`, `<tN>-plan`. Se o helper retornar `agent_name_taken`, acrescente sufixo numérico e repita.
    - Painel em `shell livre`: suba com `herdr-opencode-worker --pane <id> --name <nome> --role <exec-1|exec-2|exec-3> --cwd "$PWD"`; para o pesquisador use `--role pesq` sem `--cwd` (o helper força a sandbox e rejeita outro diretório).
    - Painel `opencode` pré-existente: só reaproveite como papel se a tela mostrar o agente/label e modelo/variante alvo (`Exec-1..3`/`Planejador`/`Pesquisador`). Nesse caso, se houver contexto anterior não relacionado, envie `herdr agent prompt <nome> "/new"` (sem `--wait`) e confirme a tela limpa.
    - Painel `opencode` fora do alvo (perfil antigo, modelo errado ou sem label de papel): encerre com `herdr agent prompt <nome> "/exit"`, confirme via `herdr pane read <id> --source visible` que voltou ao prompt do shell **e aguarde o nome sair de `herdr agent list`** (o Herdr pode recusar o mesmo nome por alguns segundos com `agent_name_taken`); então suba com o helper no mesmo painel/nome. Se houver trabalho em andamento → **Divergência**.
-   - Cheque `herdr agent read <papel> --source visible --lines 40`: o helper já confirma `Label · Modelo · variante` (e cicla variante via `ctrl+t` até o alvo). Falha do helper → **Divergência**.
+   - Cheque `herdr agent read <papel> --source visible --lines 40` (texto puro, não JSON — não passe por `jq`): o helper já confirma `Label · Modelo · variante` (e cicla variante via `ctrl+t` até o alvo). Falha do helper → **Divergência**.
 
 3. **Planejador (por último):** com a grade 2x2 pronta, divida o coordenador para baixo — dividir antes quebra a geometria.
    ```bash
@@ -89,6 +92,6 @@ Classificação por painel de `$HERDR_TAB_ID`: `coordenação` (o painel atual),
    ```
    Reutilização/conversão como no item 2.
 
-4. **Encerrar:** exiba a tabela do estado final (`executores: 3/3`, `planejador: ok`, `pesquisador: ok`, `sandbox: ok`, `qa: ok (sob demanda)`, modelos/variantes confirmados na tela) e encerre a skill sem perguntar próxima tarefa. Se o usuário trouxer uma nova tarefa nesta mesma aba, carregue [`DELEGACAO.md`](DELEGACAO.md) e siga o gate de entrada; entregas a validar seguem a seção “QA sob demanda”.
+4. **Encerrar:** exiba a tabela do estado final (`executores: 3/3`, `planejador: ok`, `pesquisador: ok`, `sandbox: ok`, `qa: ok (sob demanda)`, modelos/variantes confirmados na tela). O `orquestrador-ready` já imprime a tabela; no fluxo manual, use a linha `ok: nome [pane] — Label · Modelo · variante` de cada worker + `orquestrador-doctor` para o resumo. Encerre a skill sem perguntar próxima tarefa. Se o usuário trouxer uma nova tarefa nesta mesma aba, carregue [`DELEGACAO.md`](DELEGACAO.md) e siga o gate de entrada; entregas a validar seguem a seção “QA sob demanda”.
 
 **Critério de conclusão:** grade 2x2 à direita (`exec-1`, `exec-2`, `exec-3`, `pesq`) + planejador abaixo do coordenador; `executores: 3/3`, `planejador: ok`, `pesquisador: ok`, `sandbox: ok` em `idle`/`done` nos modelos/variantes alvo; QA não sobe na prontidão (capacidade `qa: ok (sob demanda)` confirmada pelo doctor); tabela final emitida.

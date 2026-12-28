@@ -31,7 +31,16 @@ Opções:
   --display <texto>  trecho esperado do nome exibido na TUI
   --defaults         imprime "<modelo> <variante>" do papel (ou padrão) e sai
   --print-model      imprime só o modelo do papel (ou padrão) e sai
+  --print-config-json  imprime o JSON exato de OPENCODE_CONFIG_CONTENT do papel (com
+                       allowlist de MCP) e sai, sem tocar no Herdr
   --help, -h         mostra esta ajuda
+
+MCP por papel (injetado via mcp.<nome>.enabled=false em OPENCODE_CONFIG_CONTENT,
+override parcial oficial do schema, só para roles não-isolados):
+  plan    nenhum MCP (perfil proíbe MCP de docs; usa read/git)
+  exec-1/2/3  só context7 (mockups usam stitch_mockup.py via shell; UI usa Chrome/vibetest CLI)
+  qa      context7 + playwright
+  pesq    config isolada própria (sem MCP no config da sandbox); build sem --role herda tudo
 
 Papéis (principal | secundário):
   plan    opencode-go/kimi-k3.2-flash#max | opencode-go/kimi-k3.1-pro#max | agente planejador (fallback/escalonamento)
@@ -54,6 +63,7 @@ EXPLICIT_DISPLAY=""
 WORKDIR=""
 SHOW_DEFAULTS=0
 SHOW_MODEL=0
+SHOW_CONFIG_JSON=0
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -68,6 +78,7 @@ while [ $# -gt 0 ]; do
     --cwd) WORKDIR="${2:?--cwd requer valor}"; shift 2 ;;
     --defaults) SHOW_DEFAULTS=1; shift ;;
     --print-model) SHOW_MODEL=1; shift ;;
+    --print-config-json) SHOW_CONFIG_JSON=1; shift ;;
     --help|-h) usage; exit 0 ;;
     *) echo "erro: opção desconhecida: $1" >&2; usage >&2; exit 2 ;;
   esac
@@ -136,6 +147,48 @@ else
   fi
 fi
 
+BASE_MODEL="${MODEL%%#*}"
+FULL_MODEL="${BASE_MODEL}#${VARIANT}"
+
+# Workers --standalone com config global herdam todos os MCPs do opencode.jsonc:
+# cada papel subia 9 MCPs locais (e reconnects duplicavam processos), custando ~2 GB RSS
+# por worker e carregando centenas de schemas. Allowlist mínima por papel via override
+# parcial {"mcp": {"<nome>": {"enabled": false}}} (suportado pelo schema oficial de mcp).
+ALL_MCP_NAMES=(context7 drive gmail calendar langfuse grafana openrouter playwright whatsapp-business postman paper stitch)
+
+mcp_policy_json_for_role() { # mcp_policy_json_for_role <role>
+  local role="$1" keep=" "
+  case "$role" in
+    plan) keep=" " ;;
+    exec-1|exec-2|exec-3) keep=" context7 " ;;
+    qa) keep=" context7 playwright " ;;
+    *) keep=" all " ;;
+  esac
+  if [ "$keep" = " all " ]; then
+    printf '{}'
+    return 0
+  fi
+  local m out=""
+  for m in "${ALL_MCP_NAMES[@]}"; do
+    case "$keep" in
+      *" $m "*) ;; # permitido: não entra no mapa de disable
+      *)
+        if [ -z "$out" ]; then out="\"$m\":{\"enabled\":false}"; else out="$out,\"$m\":{\"enabled\":false}"; fi
+        ;;
+    esac
+  done
+  printf '{%s}' "$out"
+}
+
+build_config_json() {
+  local mcp_json="{}"
+  if [ "$ISOLATE" != 1 ] && [ -n "$ROLE" ]; then
+    mcp_json=$(mcp_policy_json_for_role "$ROLE")
+  fi
+  jq -nc --arg m "$BASE_MODEL" --arg bm "$FULL_MODEL" --arg ag "$AGENT" --argjson mcp "$mcp_json" \
+    '{model:$m, default_agent:$ag, agents:{($ag):{model:$bm}}} + (if ($mcp | length) > 0 then {mcp:$mcp} else {} end)'
+}
+
 if [ "$SHOW_DEFAULTS" = 1 ]; then
   printf '%s %s\n' "${MODEL%%#*}" "$VARIANT"
   exit 0
@@ -144,13 +197,16 @@ if [ "$SHOW_MODEL" = 1 ]; then
   printf '%s\n' "${MODEL%%#*}"
   exit 0
 fi
+if [ "$SHOW_CONFIG_JSON" = 1 ]; then
+  command -v jq >/dev/null 2>&1 || { echo "erro: jq não encontrado no PATH" >&2; exit 1; }
+  build_config_json
+  printf '\n'
+  exit 0
+fi
 
 [ -n "$PANE" ] && [ -n "$NAME" ] || { echo "erro: --pane e --name são obrigatórios" >&2; usage >&2; exit 2; }
 command -v herdr >/dev/null 2>&1 || { echo "erro: herdr não encontrado no PATH" >&2; exit 1; }
 command -v jq >/dev/null 2>&1 || { echo "erro: jq não encontrado no PATH" >&2; exit 1; }
-
-BASE_MODEL="${MODEL%%#*}"
-FULL_MODEL="${BASE_MODEL}#${VARIANT}"
 
 sq() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"; }
 
@@ -178,8 +234,7 @@ if [ -n "$WORKDIR" ] && [ ! -d "$WORKDIR" ]; then
   exit 1
 fi
 
-CONFIG_JSON=$(jq -nc --arg m "$BASE_MODEL" --arg bm "$FULL_MODEL" --arg ag "$AGENT" \
-  '{model:$m, default_agent:$ag, agents:{($ag):{model:$bm}}}')
+CONFIG_JSON=$(build_config_json)
 
 # 1) Fixa ambiente/modelo/variante e agente no shell do painel.
 #    (O root model não retém #variant; o variante é confirmado/ciclado na TUI depois.)

@@ -1,10 +1,10 @@
 ---
 name: discovery
-description: 'Product and architecture discovery via relentless grilling, Occam''s Razor, and Deep Modules to produce README.md, ARQUITETURA.md, and AGENTS.md. Prepares GLOSSARY, decides prototypes, leaves context ready for devspec and slices without clear until end of Phase 3. Use for greenfield discovery or brownfield audit before specs and code (PT: Use para discovery greenfield ou auditoria brownfield gerando README/ARQUITETURA/AGENTS).'
+description: 'Product and architecture discovery via relentless grilling, Occam''s Razor, and Deep Modules to produce README.md, ARQUITETURA.md, and AGENTS.md. Prepares GLOSSARY, decides prototypes, requires human-approved screen mockups (Stitch + design-craft review, HTML fallback) when UI exists, leaves context ready for devspec and slices without clear until end of Phase 3. Use for greenfield discovery or brownfield audit before specs and code (PT: Use para discovery greenfield ou auditoria brownfield gerando README/ARQUITETURA/AGENTS e mockups aprovados por tela quando houver UI).'
 license: CC-BY-4.0
 metadata:
   author: mcorreiam
-  version: 1.4.0
+  version: 1.5.0
 ---
 
 # Discovery — Produto, Arquitetura (Occam + Deep Modules) e AGENTS.md
@@ -72,7 +72,7 @@ Ao longo das rodadas, feche obrigatoriamente estas 7 dimensões:
 6. **Gate de Protótipo:** Se alguma questão só se resolve runnable (state model, threshold, UX que precisa ver), NÃO chute: marque como `prototype-needed`, registre em Further Notes e desvie via `handoff → prototype → handoff` antes de cristalizar. Referencie o snippet-decisivo no doc citando a origem.
 7. **Glossário vivo:** A cada termo que cristaliza (leading word do domínio), atualize `GLOSSARY.md` (ou seção de termos / `CONTEXT.md`) NA HORA, não no final. Decisão dura de reverter + surpreendente sem contexto + fruto de trade-off real (as 3 juntas) → `docs/adr/NNNN-titulo.md`. Condição tão estrita que zero ADRs é o normal.
 
-- **Subpasso condicional — Direção Visual & UI/UX (só se houver `T1..Tn`; sem UI = N/A):** Antes de cristalizar `README.md` §3/§4, **aprovar o contrato visual** (gate humano): entrevista de UI (≤5 perguntas no subpasso inteiro, só o que o ambiente/DS não responde), **dois candidatos estruturalmente distintos por tela**, escolha humana (A, B, mistura A+B ou rejeição) e **mockup final aprovado** (fonte visual aprovada) + decisões escritas de comportamento, estados, responsividade, animação, tipografia e assets + viewports de referência. DS herdado fornece tokens/componentes e **NÃO** substitui mockup. Sem gerador de imagem: dois candidatos revisáveis em HTML/SVG/wireframe, mantendo escolha humana e cobertura por tela. Assets/ilustrações/ícones **nunca** recortados do mockup. Protocolo completo, armazenamento (`docs/design/mockups/<T-id>/`) e hash: [`references/visual.md`](references/visual.md).
+- **Subpasso condicional — Direção Visual & UI/UX (só se houver `T1..Tn`; sem UI = N/A):** Antes de cristalizar `README.md` §3/§4, **aprovar o contrato visual** (gate humano): entrevista de UI (≤5 perguntas no subpasso inteiro, só o que o ambiente/DS não responde), **dois candidatos estruturalmente distintos por tela** no **Stitch** via `scripts/stitch_mockup.py` (exit 3 = sem cota/chave → fallback automático avisando o humano em HTML single-file + screenshot Chrome/Playwright), **review `design-craft`** (`Take / Keep / Fix first / Then` olhando o PNG renderizado) com **1 passada de Fix first** objetivos antes de apresentar, escolha humana (`A`, `B`, `mistura A+B` com confirmação do render, ou `rejeição` com novo aval para nova rodada) e **`final.png` aprovado** (fonte visual aprovada) + `contrato.md` (decisões escritas de comportamento, estados, responsividade, animação, tipografia e assets + viewports de referência + reviews + IDs/SHA-256). Precedência: **DS herdado/tokens + grilling > `design-craft` > gerador**. DS herdado **NÃO** substitui mockup. Assets/ícones/ilustrações **nunca** recortados do mockup. Protocolo completo: [`references/visual.md`](references/visual.md).
 - **Gatilho condicional produto-agentivo:** Se o discovery identificar executor autônomo de ferramentas (planejador, worker, tool-calls — caso ARTEX), adicione à frontier obrigatoriamente: decision boundary (tabela Ação|Autoridade|Gatilho de escalação), tool & permission inventory (ferramenta|IO|permissão mínima), budgets/thresholds + wrap-up forçado, human override/takeover (steer/pause/cancel), audit trail (`decided_by: human/rule/model/system`), boundary de saída não-confiável (ex.: marcadores `UNTRUSTED_OUTPUT`).
 - **Encaminhamento *Brownfield*:** quando o Step 1 encontrar fricções arquiteturais ou *drifts*, inclua na **frontier** da *design tree* uma questão explícita com recomendação opinativa (`➡️`) para o usuário escolher o destino dos achados:
   - **Apenas documentar (*as-is*):** registrar o funcionamento atual nos 3 artefatos raiz.
@@ -129,7 +129,7 @@ Faça o batimento linha a linha entre os 3 arquivos. Com subagentes disponíveis
 5. **Coerência *Brownfield* (Contratos Internos e ADRs):** Em projetos com código existente, os 3 artefatos raiz estão coerentes com o estado dos contratos internos (`src/**/README.md`), specs e `docs/adr/`, e os itens encaminhados ao plano paralelo de refatoração (quando escolhido no Step 2) estão explicitamente listados?
 6. **Glossário × Docs:** Todo termo usado nas seams/stories futuras existe no glossário com o mesmo sentido? ADRs citados existem em `docs/adr/`?
 7. **Prontidão para spec:** As seams candidatas estão nomeadas? Os invariantes têm limiar exato e fonte independente de verdade (para virar teste sem tautologia)?
-8. **Cobertura Visual por Tela:** Com `T1..Tn`, cada `T<n>` tem mockup final aprovado com escolha humana registrada (`A`/`B`/`mistura A+B`), path resolvível + versionado no git (tracked) + SHA-256 e decisões escritas (comportamento, estados, responsividade, animação, tipografia, assets) + viewports de referência? Sem UI = N/A. Tela sem mockup final aprovado **bloqueia** o discovery. O discovery **NÃO** captura print da implementação nem compara `print × mockup` (isso é verificação de implementação nas fases seguintes).
+8. **Cobertura Visual por Tela:** Com `T1..Tn`, cada `T<n>` tem `final.png` aprovado com escolha humana registrada (`A`/`B`/`mistura A+B` confirmada), path resolvível + versionado no git (tracked; `git add` basta, commit só com aval) + SHA-256 conferido em disco + `contrato.md` com decisões escritas (comportamento, estados, responsividade, animação, tipografia, assets), viewports de referência e reviews `Take / Keep / Fix first / Then`? Sem UI = N/A. Tela sem `final.png` aprovado **bloqueia** o discovery. O discovery **NÃO** captura print da implementação nem compara `print da implementação × mockup` (isso é verificação de implementação nas fases seguintes).
 
 Apresente a tabela de cruzamento ao usuário e aplique os ajustes finais nos 3 arquivos.
 
@@ -147,7 +147,7 @@ Feche com o bloco de entrega para a próxima skill (paths, não conteúdo). Não
 - módulos/portas: M1..Mn / PORT1..n (nomes)
 - front-back: <A SSR/template único | B SPA/Next via contrato tipado + path dos tipos>
 - design-system: <path do DS herdado | path do DS.html gerado | N/A sem UI>
-- mockups: <path + SHA-256 do mockup final por T<n> | N/A sem UI>
+- mockups: <path do final.png + SHA-256 por T<n> (contrato.md na mesma pasta) | N/A sem UI>
 - invariantes-âncora: INV1..n (regra curta + limiar)
 - glossário/ADRs: <paths>
 - tracker: <onde slices vai publicar>

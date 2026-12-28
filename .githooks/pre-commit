@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# pre-commit — roda o guardrail de skills quando o repositório participa do catálogo.
+# pre-commit — roda o guardrail estrito das skills (--strict bloqueia untracked em skills/.githooks/.github).
 set -euo pipefail
 if command -v verify-skills >/dev/null 2>&1; then
-  exec verify-skills
+  exec verify-skills --strict --repo "$PWD"
 fi
 if [ -x "$HOME/projects/opencode-skills/scripts/verify-skills.sh" ]; then
-  exec "$HOME/projects/opencode-skills/scripts/verify-skills.sh"
+  exec "$HOME/projects/opencode-skills/scripts/verify-skills.sh" --strict --repo "$PWD"
 fi
 echo "pre-commit: verify-skills não encontrado; hook ignorado" >&2
