@@ -108,9 +108,9 @@ role_spec() { # role_spec <papel> <alt 0|1> — define R_MODEL R_VARIANT R_DISPL
     exec-3:1)
       R_MODEL="opencode-go/mimo-v2.6-flash"; R_VARIANT="low"; R_DISPLAY="MiMo"; R_AGENT="exec-3"; R_LABEL="Exec-3" ;;
     qa:0)
-      R_MODEL="opencode-go/deepseek-v4.1-flash"; R_VARIANT="high"; R_DISPLAY="DeepSeek"; R_AGENT="qa"; R_LABEL="QA" ;;
+      R_MODEL="opencode-go/deepseek-v4.1-flash"; R_VARIANT="high"; R_DISPLAY="DeepSeek"; R_AGENT="qa"; R_LABEL="Qa" ;;
     qa:1)
-      R_MODEL="opencode-go/mimo-v2.6-pro"; R_VARIANT="medium"; R_DISPLAY="MiMo"; R_AGENT="qa"; R_LABEL="QA" ;;
+      R_MODEL="opencode-go/mimo-v2.6-pro"; R_VARIANT="medium"; R_DISPLAY="MiMo"; R_AGENT="qa"; R_LABEL="Qa" ;;
     *)
       echo "erro: papel inválido: $role (use plan, pesq, exec-1, exec-2, exec-3 ou qa)" >&2; exit 2 ;;
   esac
