@@ -90,7 +90,7 @@ Objetivo: <o que deve existir ao final, em uma frase verificável>
 Arquivos permitidos (posse exclusiva): <arquivos/diretórios>
 Critério de aceite: <comando exato de teste/lint/typecheck/build>
 O que NÃO mexer: <áreas proibidas e restrições>
-Retorno esperado: <status; arquivos alterados; resumo do diff; saída resumida do aceite>
+Retorno esperado: relatório completo em /tmp/opencode/<ticket>-relatorio.md (tabelas/diffs/evidências); no chat só status + caminho do arquivo + resumo curto (3-6 linhas, sem tabelas)
 ```
 
 Quando a tarefa vier de spec/ticket, acrescente:
@@ -190,7 +190,8 @@ Pergunta objetiva: <...>
 
 0. **Gate de contexto (antes de qualquer dispatch):** rode `herdr-agents --contexts` — painel marcado `!` (≥150K) ou com contexto não relacionado recebe `herdr agent prompt <papel> "/new"` (sem `--wait`, confirme a tela limpa) antes do brief; nunca acumule sobre histórico no limite. Se o nome sumir do `herdr agent list` após o `/new`, enderece o painel pelo `pane_id` nos prompts seguintes.
 1. **Fan-out:** `herdr-prompt <papel> <arquivo|->` (sem `--wait`) em paralelo, até 3 executores e o QA sob demanda. Despache apenas tickets da **frontier** (Blocked by concluídos), com escopos disjuntos; cada handoff leva os campos obrigatórios (ou o brief do QA) e pode lembrar que o controle do `herdr` é exclusivo do painel coordenador. Use arquivo/stdin para preservar crases, `$` e aspas do brief. Se um executor retornar pergunta/descoberta que mude a spec, resolva com o usuário/planejador antes de continuar e só então libere os tickets que dependiam dela.
-2. **Fan-in:** confirme `working`/`blocked` em `herdr agent list` e aguarde as frentes com `herdr-wait --timeout 600000 <papéis...>` (0=settled, 1=timeout, 3=blocked; nada de loop manual com jq/sleep) — o Herdr não notifica sozinho. Inclua `<tN>-qa` quando acionado. Retorne antes só com pedido explícito de acompanhamento em background.
+2. **Fan-in:** confirme `working`/`blocked` em `herdr agent list` e aguarde as frentes com `herdr-wait --timeout 600000 <papéis...>` (0=settled, 1=timeout, 3=blocked, 4=herdr server indisponível; nada de loop manual com jq/sleep) — o Herdr não notifica sozinho. Inclua `<tN>-qa` quando acionado. Retorne antes só com pedido explícito de acompanhamento em background.
+   - **Relatório em arquivo:** o worker escreve o relatório completo em `/tmp/opencode/<ticket>-relatorio.md` e retorna no chat só status + caminho + resumo curto (3-6 linhas), porque tabelas são cortadas pela largura do painel; leia o arquivo no fan-in (`herdr agent read` fica como fallback para entregas curtas).
    - `blocked`: leia `--source visible` e consulte o usuário antes de responder o diálogo.
    - `agent_prompt_stalled`, `timeout` ou `unknown`: leia `herdr agent get <papel>` e `--source visible`; reenvie no máximo 1 vez, e só com confirmação de que o prompt não entrou.
    - Falha ou rate-limit: consulte o usuário antes de trocar CLI ou modelo.
@@ -229,7 +230,7 @@ Aplique sempre o degrau mais barato capaz de resolver:
 
 ## Verificação e manutenção
 
-1. Leia cada entrega com `herdr agent read <papel> --source recent-unwrapped --lines 120` (fallback em arquivo temporário, conforme `herdr/SKILL.md`, se vier cortada). Para visão compacta dos painéis use `herdr-agents` (ou `herdr-agents --all`).
+1. Leia cada entrega em `/tmp/opencode/<ticket>-relatorio.md`; use `herdr agent read <papel> --source recent-unwrapped --lines 120` como fallback para entregas curtas (ou arquivo temporário, conforme `herdr/SKILL.md`, se vier cortada). Para visão compacta dos painéis use `herdr-agents` (ou `herdr-agents --all`).
 2. Valide as alterações de código (`git status`, `git diff` ou testes) antes de consolidar ao usuário.
 3. **`/new` de fim de rodada:** para cada agente usado na rodada (planejador, pesquisador, executores e QA `<tN>-qa`), envie `herdr agent prompt <papel> "/new"` (sem `--wait`) e confirme a tela limpa via `--source visible`. Os painéis ficam abertos e zerados — se o nome sumir da listagem após o `/new`, siga endereçando o painel pelo `pane_id`.
 4. Worktrees temporários (quando usados em iteração futura) só podem ser removidos após merge e quando nenhum painel aberto operar dentro deles; caso contrário, informe o caminho remanescente.

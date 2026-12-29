@@ -263,26 +263,45 @@ if printf '%s' "$START_OUT" | grep -q '"error"'; then
   exit 1
 fi
 
+model_tokens_normalized() { # <texto> — tokens minúsculos do modelo, sem provider/dígitos/1-char
+  printf '%s' "$1" | tr '[:upper:]' '[:lower:]' \
+    | tr -cs '[:alnum:]' '\n' \
+    | sed -E 's/[0-9]+//g' \
+    | awk 'length($0) >= 2 && $0 != "opencode" && $0 != "go" && $0 != "openrouter"' \
+    | sort -u
+}
+
+model_family_token() { # <model-id> — primeiro token do modelo (sem provider/versão)
+  local id="${1##*/}"
+  printf '%s' "${id%%-*}" | tr '[:upper:]' '[:lower:]' | sed -E 's/[0-9]+//g'
+}
+
 status_candidate() { # status_candidate <tela> — última linha de status que combina display
   local vis="$1" out=""
   if [ -n "$DISPLAY" ]; then
-    out=$(printf '%s\n' "$vis" | grep -F "· $VARIANT" | grep -F "$DISPLAY" | tail -1 || true)
+    out=$(printf '%s\n' "$vis" | grep -Fi -- "· $VARIANT" | grep -Fi -- "$DISPLAY" | tail -1 || true)
     if [ -z "$out" ]; then
-      out=$(printf '%s\n' "$vis" | grep -F "$LABEL ·" | grep -F "$DISPLAY" | tail -1 || true)
+      out=$(printf '%s\n' "$vis" | grep -Fi -- "$LABEL ·" | grep -Fi -- "$DISPLAY" | tail -1 || true)
     fi
   else
-    out=$(printf '%s\n' "$vis" | grep -F "$LABEL ·" | tail -1 || true)
+    out=$(printf '%s\n' "$vis" | grep -Fi -- "$LABEL ·" | tail -1 || true)
   fi
   printf '%s' "$out"
 }
 
 verify_line() { # verify_line <linha> — agente, modelo exibido e variante batem com o alvo
-  local line="$1"
-  printf '%s' "$line" | grep -Fq "· $VARIANT" || return 1
-  if [ -n "$DISPLAY" ]; then
-    printf '%s' "$line" | grep -Fq "$DISPLAY" || return 1
-  fi
-  printf '%s' "$line" | grep -Fq "$LABEL ·" || return 1
+  local line="$1" seg lt et family
+  printf '%s' "$line" | grep -Fqi -- "· $VARIANT" || return 1
+  printf '%s' "$line" | grep -Fqi -- "$LABEL ·" || return 1
+  seg="${line#*· }"; seg="${seg% · *}"
+  lt="$(model_tokens_normalized "$seg")"
+  [ -n "$lt" ] || return 1
+  et="$(model_tokens_normalized "$BASE_MODEL")"
+  family="$(model_family_token "$BASE_MODEL")"
+  # tolera provider/versão interpolados pela TUI e o formato curto <Label> · <Display> · <variante>;
+  # rejeita família/tokens de modelo estranhos ao model-id esperado
+  printf '%s\n' "$lt" | grep -qxF -- "$family" || return 1
+  [ -z "$(printf '%s\n' "$lt" | grep -vxF -f <(printf '%s\n' "$et"))" ] || return 1
 }
 
 # 3) Aguarda a TUI assentar e confere a linha de status (retry amplo: TUI pode levar ~25s).
@@ -305,7 +324,7 @@ for _ in $(seq 1 60); do
     break
   fi
   # A TUI inicia no variante padrão do modelo; ctrl+t cicla os variantes disponíveis.
-  if [ -n "$LINE" ] && printf '%s' "$LINE" | grep -Fq "$LABEL ·" && printf '%s' "$LINE" | grep -Fq "$DISPLAY"; then
+  if [ -n "$LINE" ] && printf '%s' "$LINE" | grep -Fqi -- "$LABEL ·" && printf '%s' "$LINE" | grep -Fqi -- "$DISPLAY"; then
     if [ "$CYCLES" -lt 12 ]; then
       herdr agent send-keys "$NAME" ctrl+t >/dev/null 2>&1 || true
       CYCLES=$((CYCLES + 1))

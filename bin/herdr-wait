@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # herdr-wait — espera N agentes Herdr saírem de `working` (substitui loops jq manuais).
-# Saída: 0=todos settled (idle/done), 1=timeout ainda working, 3=algum blocked.
+# Saída: 0=todos settled (idle/done), 1=timeout ainda working, 3=algum blocked,
+#        4=herdr server indisponível (falha em `herdr agent list`).
 # Uso: herdr-wait [--timeout <ms>] <nome-ou-pane>...
 set -uo pipefail
 
@@ -15,13 +16,28 @@ while [ $# -gt 0 ]; do
 done
 [ ${#TARGETS[@]} -gt 0 ] || { echo "herdr-wait: informe ao menos um agente/painel" >&2; exit 2; }
 
+AGENTS_JSON=""
+fetch_agents() {
+  local out
+  if ! out="$(herdr agent list 2>&1)"; then
+    printf 'herdr-wait: herdr server indisponível — falha em `herdr agent list`: %s\n' "${out:-sem saída}" >&2
+    exit 4
+  fi
+  if ! printf '%s' "$out" | jq -e '(.result.agents | type) == "array"' >/dev/null 2>&1; then
+    printf 'herdr-wait: herdr server indisponível — resposta inválida de `herdr agent list`: %s\n' "${out:-vazio}" >&2
+    exit 4
+  fi
+  AGENTS_JSON="$out"
+}
+
 status_of() {
-  herdr agent list 2>/dev/null | jq -r --arg t "$1" '
+  printf '%s' "$AGENTS_JSON" | jq -r --arg t "$1" '
     (.result.agents[] | select((.name // "") == $t or .pane_id == $t) | .agent_status) // "missing"' | head -1
 }
 
 deadline=$(( $(date +%s) * 1000 + TIMEOUT_MS ))
 while :; do
+  fetch_agents
   all_done=1; blocked=""
   for t in "${TARGETS[@]}"; do
     st="$(status_of "$t")"
